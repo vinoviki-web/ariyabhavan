@@ -10,6 +10,7 @@ import {
   SESSION_COOKIE,
 } from '../auth/sessions.js';
 import { staffUsers } from '../db/schema.js';
+import { completePasswordReset, requestPasswordReset } from '../auth/reset.js';
 
 const loginBody = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -109,4 +110,25 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     await recordAudit(db, { actorId: userId, action: 'PASSWORD_CHANGED' });
     return { ok: true };
   });
+
+  // Forgotten password (Q49): emails a one-time link. Same answer whether or not the email exists.
+  app.post(
+    '/forgot',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (req) => {
+      const { email } = z.object({ email: z.string().trim().toLowerCase().email() }).parse(req.body);
+      await requestPasswordReset(db, app.mailer, config.APP_URL, email);
+      return { ok: true };
+    },
+  );
+
+  app.post(
+    '/reset',
+    { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+    async (req) => {
+      const { token, newPassword } = z.object({ token: z.string().min(10), newPassword: z.string().min(MIN_PASSWORD_LENGTH) }).parse(req.body);
+      await completePasswordReset(db, token, newPassword);
+      return { ok: true };
+    },
+  );
 };

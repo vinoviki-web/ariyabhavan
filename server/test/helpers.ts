@@ -1,19 +1,21 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/password.js';
 import { loadConfig } from '../src/config.js';
 import { createDb } from '../src/db/client.js';
-import { staffUsers } from '../src/db/schema.js';
+import { settings, staffUsers } from '../src/db/schema.js';
 import { seedFloorAndSettings } from '../src/db/seed.js';
 import { TEST_DATABASE_URL } from './global-setup.js';
 
-export async function createTestApp() {
-  const config = loadConfig({ DATABASE_URL: TEST_DATABASE_URL, SESSION_TTL_HOURS: '12' });
+export async function createTestApp(env: Record<string, string> = {}) {
+  const config = loadConfig({ DATABASE_URL: TEST_DATABASE_URL, SESSION_TTL_HOURS: '12', ...env });
   const { db, pool } = createDb(TEST_DATABASE_URL);
   await db.execute(
-    sql`truncate audit_events, sessions, staff_users, restaurant_tables, settings restart identity cascade`,
+    sql`truncate audit_events, sessions, staff_users, restaurant_tables, settings, tokens, allocations, suggestion_rejections, daily_counters, floor_meta, customers, wa_sessions, wa_messages, change_requests, password_resets, dev_mail, business_days, report_snapshots restart identity cascade`,
   );
   await seedFloorAndSettings(db);
+  // Open all day, so tests pass whatever the time; closing hours are tested explicitly.
+  await db.update(settings).set({ value: { open: '00:00', close: '24:00' } }).where(eq(settings.key, 'openingHours'));
   const app = await buildApp({ db, config, logger: false });
   return {
     app,

@@ -12,7 +12,9 @@
     "db:migrate": "tsx --env-file-if-exists=../.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=../.env src/db/seed.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "report": "tsx test/engine/report.ts",
+    "db:backup": "tsx --env-file-if-exists=../.env src/db/backup.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -20,14 +22,21 @@
     "@fastify/static": "^10.1.10",
     "@node-rs/argon2": "^2.2.2",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "fastify": "^5.12.8",
+    "nodemailer": "^10.4.0",
+    "pdfkit": "^0.20.2",
     "pg": "^8.23.1",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"

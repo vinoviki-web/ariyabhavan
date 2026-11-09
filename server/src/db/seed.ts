@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '../auth/password.js';
 import { createDb, type Db } from './client.js';
-import { restaurantTables, settings, staffUsers } from './schema.js';
+import { floorMeta, restaurantTables, settings, staffUsers } from './schema.js';
 
 /** Pilot floor: tables 1–10 are 4-seaters, 11–20 are 6-seaters. */
 export const PILOT_FLOOR = [
@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 /** Inserts the floor and default settings if they are missing. Safe to run repeatedly. */
 export async function seedFloorAndSettings(db: Db) {
   await db.insert(restaurantTables).values(PILOT_FLOOR).onConflictDoNothing();
+  await db.insert(floorMeta).values({ id: 1, version: 0 }).onConflictDoNothing();
   await db
     .insert(settings)
     .values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value })))

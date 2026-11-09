@@ -8,6 +8,41 @@
       "when": 1794134361751,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794137462584,
+      "tag": "0001_floor_and_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794138500974,
+      "tag": "0002_whatsapp",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794162766797,
+      "tag": "0003_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794163515010,
+      "tag": "0004_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794165495393,
+      "tag": "0005_meta_whatsapp",
+      "breakpoints": true
     }
   ]
 }

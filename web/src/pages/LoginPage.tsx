@@ -1,4 +1,4 @@
-import { Alert, Button, Center, Paper, PasswordInput, Stack, TextInput, Title, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Center, Paper, PasswordInput, Stack, TextInput, Title, Text } from '@mantine/core';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError, type User } from '../api';
 
@@ -6,7 +6,7 @@ const messages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Wrong email or password.',
 };
 
-export function LoginPage({ onSignedIn }: { onSignedIn: (user: User) => void }) {
+export function LoginPage({ onSignedIn, onForgot }: { onSignedIn: (user: User) => void; onForgot: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +59,9 @@ export function LoginPage({ onSignedIn }: { onSignedIn: (user: User) => void }) 
             <Button type="submit" loading={busy} size="md">
               Sign in
             </Button>
+            <Anchor component="button" type="button" size="sm" onClick={onForgot}>
+              Forgot password?
+            </Anchor>
           </Stack>
         </form>
       </Paper>

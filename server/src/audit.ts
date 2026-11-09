@@ -9,7 +9,7 @@ export type AuditEntry = {
   details?: Record<string, unknown>;
 };
 
-export async function recordAudit(db: Db, entry: AuditEntry) {
+export async function recordAudit(db: Pick<Db, 'insert'>, entry: AuditEntry) {
   await db.insert(auditEvents).values({
     actorId: entry.actorId,
     action: entry.action,

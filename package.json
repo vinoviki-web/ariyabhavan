@@ -3,8 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "description": "WhatsApp queue and intelligent seating system for Nagerkovil Arya Bhavan",
-  "workspaces": ["server", "web"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
@@ -12,6 +17,8 @@
     "db:seed": "npm run db:seed -w server",
     "test": "npm run test -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
-    "build": "npm run build -w web && npm run build -w server"
+    "build": "npm run build -w web && npm run build -w server",
+    "db:backup": "npm run db:backup -w server",
+    "pilot": "node scripts/pilot.mjs"
   }
 }
