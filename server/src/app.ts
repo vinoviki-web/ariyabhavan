@@ -25,6 +25,7 @@ import { authRoutes } from './routes/auth.js';
 import { floorRoutes } from './routes/floor.js';
 import { healthRoutes } from './routes/health.js';
 import { tableRoutes } from './routes/tables.js';
+import { loggerOptions } from './logging.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -69,7 +70,8 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 export async function buildApp({ db, config, logger = true }: AppOptions) {
-  const app = Fastify({ logger, trustProxy: true });
+  // Request addresses are logged with secret values (Meta's verify token, reset codes) removed.
+  const app = Fastify({ logger: logger ? loggerOptions : false, trustProxy: true });
 
   app.decorate('db', db);
   app.decorate('config', config);
