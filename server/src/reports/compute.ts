@@ -70,6 +70,7 @@ const STAFF_ACTIONS: Record<string, keyof StaffRow> = {
   TOKEN_CANCELLED: 'cancelled',
   TOKEN_MOVED: 'moved',
   TABLE_AVAILABLE: 'freed',
+  TOKEN_COMPLETED: 'freed',
 };
 type StaffRow = {
   name: string;

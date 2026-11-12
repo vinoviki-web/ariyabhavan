@@ -49,6 +49,7 @@ type FloorView = {
     | { kind: 'PAIR'; tableId: number; tableNumber: number; parties: { tokenId: string; tokenNumber: number; placement: string }[] }
   )[];
   atTables: { number: number; status: string }[];
+  cancelled: { number: number; cancelReason: string | null; cancelledBy: string | null; stillHolds: unknown[] }[];
   activity: { action: string; actor: string | null }[];
 };
 const floorNow = async () => (await call('GET', '/floor')).json() as FloorView;
@@ -336,5 +337,56 @@ describe('live updates (Q65)', () => {
     const err = await new Promise<Error>((resolve) => socket.on('connect_error', resolve));
     expect(err.message).toBe('NOT_SIGNED_IN');
     socket.close();
+  });
+});
+
+describe('completing dining one group at a time (shared tables)', () => {
+  it('completing token A frees only side A; token B stays seated and the table stays occupied', async () => {
+    const a = await walkIn(2, true);
+    const b = await walkIn(2, true);
+    expect((await allocate(a.id, 1, 'A', { acknowledgeWarnings: true })).statusCode).toBe(200);
+    expect((await allocate(b.id, 1, 'B', { acknowledgeWarnings: true })).statusCode).toBe(200);
+    await call('POST', `/tokens/${a.id}/seat`);
+    await call('POST', `/tokens/${b.id}/seat`);
+
+    expect((await call('POST', `/tokens/${a.id}/complete`)).statusCode).toBe(200);
+    let f = await floorNow();
+    expect(tableNo(f, 1).sides.A.token).toBeNull();
+    expect(tableNo(f, 1).sides.B.token).toMatchObject({ number: b.number });
+    expect(tableNo(f, 1).status).not.toBe('AVAILABLE');
+    const [rowA] = await t.db.select().from(tokens).where(eq(tokens.id, a.id));
+    const [rowB] = await t.db.select().from(tokens).where(eq(tokens.id, b.id));
+    expect(rowA).toMatchObject({ status: 'COMPLETED' });
+    expect(rowA!.completedAt).not.toBeNull();
+    expect(rowB).toMatchObject({ status: 'SEATED' });
+
+    expect((await call('POST', `/tokens/${b.id}/complete`)).statusCode).toBe(200);
+    f = await floorNow();
+    expect(tableNo(f, 1).status).toBe('AVAILABLE');
+
+    const done = (await t.db.select().from(auditEvents)).filter((e) => e.action === 'TOKEN_COMPLETED');
+    expect(done).toHaveLength(2);
+    expect(done[0]!.details).toMatchObject({ number: a.number, tables: [{ table: 1, placement: 'A' }] });
+  });
+
+  it('refuses to complete a party that is not seated', async () => {
+    const a = await walkIn(4);
+    await allocate(a.id, 1);
+    const res = await call('POST', `/tokens/${a.id}/complete`);
+    expect(res.statusCode).toBe(409);
+    const [row] = await t.db.select().from(tokens).where(eq(tokens.id, a.id));
+    expect(row).toMatchObject({ status: 'HELD' });
+  });
+});
+
+describe('cancelled tokens in the floor view', () => {
+  it("lists today's cancelled tokens with the reason and who cancelled", async () => {
+    const a = await walkIn(2);
+    await walkIn(3);
+    expect((await call('POST', `/tokens/${a.id}/cancel`, { reason: 'Customer left' })).statusCode).toBe(200);
+    const f = await floorNow();
+    expect(f.cancelled).toHaveLength(1);
+    expect(f.cancelled[0]).toMatchObject({ number: a.number, cancelReason: 'Customer left', cancelledBy: 'staff', stillHolds: [] });
+    expect(f.queue.map((q) => q.number)).not.toContain(a.number);
   });
 });

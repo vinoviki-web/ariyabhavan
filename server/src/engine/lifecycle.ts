@@ -230,6 +230,30 @@ export function markTableAvailable(
   };
 }
 
+/**
+ * One group has finished eating and left (Q26, Q27): halves of a shared table
+ * free independently. Only this token's seats are freed; another group at the
+ * same table stays seated and the table stays occupied until they finish too.
+ * A group of 7+ on joined tables frees all of its tables at once.
+ */
+export function completeToken(state: FloorState, tokenId: string): Result {
+  const token = state.tokens.find((t) => t.id === tokenId);
+  if (!token) return { ok: false, error: 'Token not found' };
+  const r = transition(token.status, 'COMPLETE');
+  if (!r.ok) return { ok: false, error: `Token ${token.number} is not seated, so dining cannot be completed` };
+  if (!state.allocations.some((a) => a.tokenId === tokenId)) {
+    return { ok: false, error: `Token ${token.number} has no table to free` };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      tokens: state.tokens.map((t) => (t.id === tokenId ? { ...t, status: r.status } : t)),
+      allocations: state.allocations.filter((a) => a.tokenId !== tokenId),
+    },
+  };
+}
+
 /** Staff occupy an empty table without a token (Q15). Blocks the whole table. */
 export function occupyManually(state: FloorState, tableId: number): Result {
   const table = state.tables.find((t) => t.id === tableId);

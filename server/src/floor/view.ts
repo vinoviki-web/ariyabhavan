@@ -1,6 +1,6 @@
 import { and, desc, eq, ne, notLike } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
-import { auditEvents, changeRequests, staffUsers, suggestionRejections } from '../db/schema.js';
+import { auditEvents, changeRequests, staffUsers, suggestionRejections, tokens } from '../db/schema.js';
 import { suggest } from '../engine/allocate.js';
 import { deriveTableStates } from '../engine/floor.js';
 import { queuePositions } from '../engine/queue.js';
@@ -71,6 +71,47 @@ export async function floorView(db: Db, now = new Date()) {
 
   const suggestions = suggest(state, { sharingEnabled: share, rejected });
 
+  // Today's cancelled tokens, newest first, for the Cancelled list. A cancelled token that still
+  // holds a seat (cancelled on WhatsApp while a table was held) shows which table needs releasing.
+  const today = businessDate(now);
+  const cancelledRows = await db
+    .select({
+      id: tokens.id,
+      number: tokens.number,
+      name: tokens.name,
+      phone: tokens.phone,
+      partySize: tokens.partySize,
+      sharing: tokens.sharing,
+      source: tokens.source,
+      paperRef: tokens.paperRef,
+      cancelledAt: tokens.cancelledAt,
+      cancelReason: tokens.cancelReason,
+      cancelledBy: staffUsers.name,
+    })
+    .from(tokens)
+    .leftJoin(staffUsers, eq(tokens.cancelledBy, staffUsers.id))
+    .where(and(eq(tokens.businessDate, today), eq(tokens.status, 'CANCELLED')))
+    .orderBy(desc(tokens.cancelledAt), desc(tokens.number))
+    .limit(200);
+  const tableNumberById = new Map(state.tables.map((t) => [t.id, t.number]));
+  const cancelled = cancelledRows.map((c) => ({
+    id: c.id,
+    number: c.number,
+    name: c.name,
+    phone: formatMobile(c.phone),
+    partySize: c.partySize,
+    sharing: c.sharing,
+    source: c.source,
+    paperRef: c.paperRef,
+    cancelledAt: c.cancelledAt?.toISOString() ?? null,
+    cancelReason: c.cancelReason,
+    // Null when the customer cancelled on WhatsApp (no staff member).
+    cancelledBy: c.cancelledBy,
+    stillHolds: allocRows
+      .filter((a) => a.tokenId === c.id)
+      .map((a) => ({ table: tableNumberById.get(a.tableId) ?? a.tableId, placement: a.placement, allocationId: a.id })),
+  }));
+
   const activity = await db
     .select({
       id: auditEvents.id,
@@ -109,6 +150,7 @@ export async function floorView(db: Db, now = new Date()) {
     queue,
     // Held, arrived and seated parties, for the "at tables" list.
     atTables: state.tokens.filter((t) => ['HELD', 'ARRIVED', 'SEATED'].includes(t.status)).map((t) => tokenView(t.id)),
+    cancelled,
     suggestions,
     activity,
   };

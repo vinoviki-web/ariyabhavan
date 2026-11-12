@@ -81,6 +81,11 @@ export const floorRoutes: FastifyPluginAsync = async (app) => {
     await service.seat(actorOf(req), tokenParams.parse(req.params).id);
     return { ok: true };
   });
+  // One group finished eating: frees only its own seats (a shared table's other side stays seated).
+  app.post('/tokens/:id/complete', async (req) => {
+    await service.completeDining(actorOf(req), tokenParams.parse(req.params).id);
+    return { ok: true };
+  });
   app.post('/tokens/:id/release', async (req) => {
     await service.release(actorOf(req), tokenParams.parse(req.params).id, reasonBody.parse(req.body).reason);
     return { ok: true };

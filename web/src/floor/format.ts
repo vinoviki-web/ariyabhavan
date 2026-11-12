@@ -39,6 +39,7 @@ const ACTIONS: Record<string, string> = {
   PARTY_CHANGED: 'changed a party',
   TOKEN_MOVED: 'moved a party',
   TABLE_AVAILABLE: 'freed a table',
+  TOKEN_COMPLETED: 'completed dining for',
   TABLE_OCCUPIED_MANUALLY: 'occupied a table without a token',
   TABLE_LOCKED: 'locked a table',
   TABLE_UNLOCKED: 'unlocked a table',

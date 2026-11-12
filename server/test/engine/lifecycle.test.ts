@@ -5,6 +5,7 @@ import { checkInvariants } from '../../src/engine/invariants.js';
 import {
   cancelToken,
   changeParty,
+  completeToken,
   lockTable,
   moveToken,
   reserveTable,
@@ -261,5 +262,64 @@ describe('moving parties and changing their details (Q20–Q21, Q31–Q35)', () 
     const s = hold(floor().occupy(2).wait(2).build(), 1, 1);
     const r = moveToken(s, tokenId(1), [{ tableId: 2, placement: 'WHOLE' }]);
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('completing one group (halves of a shared table free independently)', () => {
+  const sharedTable = () => {
+    let s = floor().wait(2, { share: true }).wait(2, { share: true }).build();
+    s = hold(s, 1, 1, 'A');
+    s = hold(s, 2, 1, 'B');
+    s = ok(seat(s, tokenId(1), NOW));
+    return ok(seat(s, tokenId(2), NOW));
+  };
+
+  it('frees only that group\'s side; the other group stays seated and the table stays occupied', () => {
+    let s = sharedTable();
+    s = ok(completeToken(s, tokenId(1)));
+    expect(statusOf(s, 1)).toBe('COMPLETED');
+    expect(statusOf(s, 2)).toBe('SEATED');
+    const t = tableOf(s, 1);
+    expect(t.sides.B).toMatchObject({ status: 'OCCUPIED', tokenId: tokenId(2) });
+    expect(t.sides.A.status).not.toBe('OCCUPIED');
+    expect(t.status).not.toBe('AVAILABLE');
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('the table becomes available only when both groups have completed', () => {
+    let s = sharedTable();
+    s = ok(completeToken(s, tokenId(2)));
+    expect(tableOf(s, 1).status).not.toBe('AVAILABLE');
+    s = ok(completeToken(s, tokenId(1)));
+    expect(tableOf(s, 1).status).toBe('AVAILABLE');
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('a whole-table party completes and frees the table', () => {
+    let s = hold(floor().wait(4).build(), 1, 3);
+    s = ok(seat(s, tokenId(1), NOW));
+    s = ok(completeToken(s, tokenId(1)));
+    expect(statusOf(s, 1)).toBe('COMPLETED');
+    expect(tableOf(s, 3).status).toBe('AVAILABLE');
+  });
+
+  it('a group of 7+ on joined tables frees all of them at once', () => {
+    let s = floor().wait(9).build();
+    s = applyAllocation(s, [
+      { id: 'x1', tokenId: tokenId(1), tableId: 11, placement: 'WHOLE' },
+      { id: 'x2', tokenId: tokenId(1), tableId: 1, placement: 'WHOLE' },
+    ]);
+    s = ok(seat(s, tokenId(1), NOW));
+    s = ok(completeToken(s, tokenId(1)));
+    expect(statusOf(s, 1)).toBe('COMPLETED');
+    expect(tableOf(s, 11).status).toBe('AVAILABLE');
+    expect(tableOf(s, 1).status).toBe('AVAILABLE');
+  });
+
+  it('refuses a group that is not seated yet, and changes nothing', () => {
+    const s = hold(floor().wait(4).build(), 1, 1);
+    const r = completeToken(s, tokenId(1));
+    expect(r.ok).toBe(false);
+    expect(statusOf(s, 1)).toBe('HELD');
   });
 });

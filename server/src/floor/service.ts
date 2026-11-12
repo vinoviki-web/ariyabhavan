@@ -307,6 +307,32 @@ export class FloorService {
   markAvailable = (actor: Actor, tableId: number) =>
     this.step(actor, 'TABLE_AVAILABLE', { type: 'table', id: tableId }, (s, now) => life.markTableAvailable(s, tableId, now));
 
+  /**
+   * One group finished and left: complete only this token and free only its
+   * seats. The other group at a shared table stays seated (Q26, Q27).
+   */
+  completeDining(actor: Actor, tokenId: string) {
+    return this.mutate(async (tx, now) => {
+      const { state } = await loadFloor(tx);
+      const token = state.tokens.find((t) => t.id === tokenId);
+      const tablesById = new Map(state.tables.map((t) => [t.id, t]));
+      const freed = state.allocations
+        .filter((a) => a.tokenId === tokenId)
+        .map((a) => ({ table: tablesById.get(a.tableId)?.number ?? a.tableId, placement: a.placement }));
+      const r = life.completeToken(state, tokenId);
+      if (!r.ok) throw conflict('NOT_ALLOWED', r.error);
+      await persistChange(tx, state, r.state, { actorId: actor.id, now, endReason: 'COMPLETED' });
+      await recordAudit(tx, {
+        actorId: actor.id,
+        action: 'TOKEN_COMPLETED',
+        entityType: 'token',
+        entityId: tokenId,
+        details: { number: token?.number, tables: freed },
+      });
+      return r.state;
+    });
+  }
+
   occupyManually = (actor: Actor, tableId: number) =>
     this.step(actor, 'TABLE_OCCUPIED_MANUALLY', { type: 'table', id: tableId }, (s) => life.occupyManually(s, tableId));
 

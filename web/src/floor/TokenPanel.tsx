@@ -1,7 +1,7 @@
 import { Badge, Button, Divider, Group, NumberInput, Select, Stack, Switch, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { api, type FloorView, type TokenView } from '../api';
-import { askReason, useRun } from './actions';
+import { askReason, confirmAction, useRun } from './actions';
 import { people, seatLabel } from './format';
 import { SeatPicker } from './SeatPicker';
 
@@ -79,6 +79,20 @@ export function TokenPanel({ token, floor, onDone }: { token: TokenView; floor: 
         )}
         {(token.status === 'HELD' || token.status === 'ARRIVED') && (
           <Button onClick={() => act(() => api.seat(token.id), `Token ${token.number} seated`)}>Seat now</Button>
+        )}
+        {token.status === 'SEATED' && (
+          <Button
+            onClick={async () => {
+              const ok = await confirmAction(
+                `Token ${token.number} finished dining?`,
+                `Frees ${seats.join(' + ') || 'their seats'} and marks token ${token.number} completed. Another group at the same table stays seated.`,
+                'Yes, they have left',
+              );
+              if (ok) await act(() => api.completeDining(token.id), `Token ${token.number} completed`);
+            }}
+          >
+            Complete dining
+          </Button>
         )}
         {token.status === 'WAITING' && (
           <Button variant="light" onClick={() => setMode(mode === 'allocate' ? 'none' : 'allocate')}>

@@ -31,6 +31,8 @@ export function TablePanel({
       ];
   const parties = seats.filter((s) => s.seat.token);
   const hasHeld = parties.some((p) => p.seat.status === 'HELD' && !p.seat.needsRelease);
+  // Two groups on one table: each finishes on its own (halves free independently).
+  const shared = !table.whole && parties.length > 1;
   const empty = table.status === 'AVAILABLE';
 
   return (
@@ -52,19 +54,39 @@ export function TablePanel({
         </Text>
       )}
       {parties.map(({ label, seat }) => (
-        <UnstyledButton key={label} onClick={() => seat.token && onOpenToken(seat.token)}>
-          <Group justify="space-between" p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 8 }}>
-            <div>
-              <Text size="xs" c="dimmed">
-                {label}
-              </Text>
-              <Text fw={600}>{tokenLine(seat.token!)}</Text>
-            </div>
-            <Badge color={seat.needsRelease ? 'red' : seat.status === 'HELD' ? 'yellow' : 'blue'} variant="light">
-              {seat.needsRelease ? 'Cancelled' : seat.token!.status === 'ARRIVED' ? 'Arrived' : seat.status === 'HELD' ? 'Held' : 'Seated'}
-            </Badge>
-          </Group>
-        </UnstyledButton>
+        <Stack key={label} gap="xs" p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 8 }}>
+          <UnstyledButton onClick={() => seat.token && onOpenToken(seat.token)}>
+            <Group justify="space-between">
+              <div>
+                <Text size="xs" c="dimmed">
+                  {label}
+                </Text>
+                <Text fw={600}>{tokenLine(seat.token!)}</Text>
+              </div>
+              <Badge color={seat.needsRelease ? 'red' : seat.status === 'HELD' ? 'yellow' : 'blue'} variant="light">
+                {seat.needsRelease ? 'Cancelled' : seat.token!.status === 'ARRIVED' ? 'Arrived' : seat.status === 'HELD' ? 'Held' : 'Seated'}
+              </Badge>
+            </Group>
+          </UnstyledButton>
+          {seat.token?.status === 'SEATED' && !seat.needsRelease && (
+            <Button
+              size="sm"
+              onClick={async () => {
+                const t = seat.token!;
+                const ok = await confirmAction(
+                  `Token ${t.number} finished dining?`,
+                  shared
+                    ? `Frees only ${label.toLowerCase()}. The other group stays seated and the table stays occupied until they finish.`
+                    : `Frees table ${table.number} and marks token ${t.number} completed.`,
+                  'Yes, they have left',
+                );
+                if (ok) await act(() => api.completeDining(t.id), `Token ${t.number} completed. ${shared ? `${label} is free.` : `Table ${table.number} is free.`}`);
+              }}
+            >
+              Complete dining · token {seat.token.number}
+            </Button>
+          )}
+        </Stack>
       ))}
       {!table.whole && table.status === 'SHARING_PENDING' && (
         <Text size="sm" c="dimmed">
@@ -81,13 +103,14 @@ export function TablePanel({
               Release {p.label.toLowerCase()} (token {p.seat.token?.number} cancelled)
             </Button>
           ))}
-        {(parties.length > 0 || table.status === 'OCCUPIED') && (
+        {/* Groups with a token finish one by one above; this is only for a table occupied without a token. */}
+        {parties.length === 0 && table.status === 'OCCUPIED' && (
           <Button
             disabled={hasHeld}
             onClick={async () => {
               const ok = await confirmAction(
                 `Mark table ${table.number} available?`,
-                'Everyone at this table has left. All parties here will be marked completed.',
+                'The table was occupied without a token. It becomes free for the next party.',
                 'Yes, everyone has left',
               );
               if (ok) await act(() => api.markAvailable(table.id), `Table ${table.number} is free`);

@@ -237,6 +237,23 @@ export type Report = {
   previous: { start: string; end: string; headline: Headline } | null;
 };
 
+export type CancelledToken = {
+  id: string;
+  number: number;
+  name: string | null;
+  phone: string;
+  partySize: number;
+  sharing: boolean;
+  source: TokenView['source'];
+  paperRef: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  /** Staff member who cancelled; null when the customer cancelled on WhatsApp. */
+  cancelledBy: string | null;
+  /** Seats still held by this cancelled token, waiting for staff to release them. */
+  stillHolds: { table: number; placement: Placement; allocationId: string }[];
+};
+
 export type FloorView = {
   version: number;
   whatsappMode: 'simulator' | 'meta';
@@ -247,6 +264,8 @@ export type FloorView = {
   tables: TableView[];
   queue: TokenView[];
   atTables: TokenView[];
+  /** Today's cancelled tokens, newest first. */
+  cancelled: CancelledToken[];
   suggestions: Suggestion[];
   activity: ActivityItem[];
 };
@@ -318,6 +337,8 @@ export const api = {
   ) => request<Ok>('POST', `/tokens/${id}/move`, { placements, changes, reason, acknowledgeWarnings }),
 
   markAvailable: (tableId: number) => request<Ok>('POST', `/tables/${tableId}/available`),
+  /** One group finished eating: frees only its own seats; another group at a shared table stays seated. */
+  completeDining: (tokenId: string) => request<Ok>('POST', `/tokens/${tokenId}/complete`),
   occupy: (tableId: number) => request<Ok>('POST', `/tables/${tableId}/occupy`),
   lock: (tableId: number, reason: string) => request<Ok>('POST', `/tables/${tableId}/lock`, { reason }),
   unlock: (tableId: number) => request<Ok>('POST', `/tables/${tableId}/unlock`),
