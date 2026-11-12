@@ -29,7 +29,8 @@ export async function createTestApp(env: Record<string, string> = {}) {
 
 export async function createUser(
   db: Awaited<ReturnType<typeof createTestApp>>['db'],
-  opts: { email: string; password: string; role?: 'ADMIN' | 'STAFF'; active?: boolean },
+  /** Users are ready to work by default; pass mustChangePassword: true for a temporary password. */
+  opts: { email: string; password: string; role?: 'ADMIN' | 'STAFF'; active?: boolean; mustChangePassword?: boolean },
 ) {
   const [user] = await db
     .insert(staffUsers)
@@ -38,6 +39,7 @@ export async function createUser(
       name: opts.email.split('@')[0]!,
       role: opts.role ?? 'STAFF',
       active: opts.active ?? true,
+      mustChangePassword: opts.mustChangePassword ?? false,
       passwordHash: await hashPassword(opts.password),
     })
     .returning();

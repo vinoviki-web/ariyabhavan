@@ -1,6 +1,7 @@
 import { desc } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { auditEvents } from '../src/db/schema.js';
+import { io as connect } from 'socket.io-client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { auditEvents, sessions, staffUsers } from '../src/db/schema.js';
 import { createTestApp, createUser, sessionCookie } from './helpers.js';
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
@@ -113,5 +114,68 @@ describe('change password', () => {
       payload: { currentPassword: 'correct-horse', newPassword: 'short' },
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('temporary password must be changed first (Q49)', () => {
+  const tempUser = async (role: 'ADMIN' | 'STAFF') => {
+    const email = `temp-${role.toLowerCase()}@test.local`;
+    await createUser(t.db, { email, password: 'temp-pass-1', role, mustChangePassword: true });
+    return sessionCookie(await login(email, 'temp-pass-1'));
+  };
+
+  it('allows only /me and changing the password, on the API and the admin API', async () => {
+    const cookies = await tempUser('ADMIN');
+    expect((await t.app.inject({ method: 'GET', url: '/api/auth/me', cookies })).statusCode).toBe(200);
+    for (const [method, url, payload] of [
+      ['GET', '/api/floor', undefined],
+      ['POST', '/api/tokens', { phone: '9876500001', partySize: 2, sharing: false }],
+      ['GET', '/api/tables', undefined],
+      ['GET', '/api/admin/staff', undefined],
+    ] as const) {
+      const res = await t.app.inject({ method, url, cookies, payload });
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+      expect(res.json().error).toBe('PASSWORD_CHANGE_REQUIRED');
+    }
+
+    const changed = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      cookies,
+      payload: { currentPassword: 'temp-pass-1', newPassword: 'my-own-pass-1' },
+    });
+    expect(changed.statusCode).toBe(200);
+    const fresh = sessionCookie(changed);
+    expect((await t.app.inject({ method: 'GET', url: '/api/floor', cookies: fresh })).statusCode).toBe(200);
+    expect((await t.app.inject({ method: 'GET', url: '/api/admin/staff', cookies: fresh })).statusCode).toBe(200);
+  });
+
+  it('refuses a live-update connection until the password is changed', async () => {
+    const cookies = await tempUser('STAFF');
+    await t.app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = t.app.server.address() as { port: number };
+    const socket = connect(`http://127.0.0.1:${port}`, {
+      path: '/socket.io',
+      transports: ['websocket'],
+      extraHeaders: { cookie: `sid=${cookies.sid}` },
+    });
+    const err = await new Promise<Error>((resolve) => socket.on('connect_error', resolve));
+    expect(err.message).toBe('PASSWORD_CHANGE_REQUIRED');
+    socket.close();
+  });
+});
+
+describe('expired sessions', () => {
+  it('are deleted when the server starts; current ones are kept', async () => {
+    const [user] = await t.db.select().from(staffUsers);
+    await t.db.insert(sessions).values([
+      { tokenHash: 'expired', userId: user!.id, expiresAt: new Date(Date.now() - 60_000) },
+      { tokenHash: 'current', userId: user!.id, expiresAt: new Date(Date.now() + 3600_000) },
+    ]);
+    await t.app.ready();
+    await vi.waitFor(async () => {
+      const left = await t.db.select({ tokenHash: sessions.tokenHash }).from(sessions);
+      expect(left.map((s) => s.tokenHash)).toEqual(['current']);
+    });
   });
 });

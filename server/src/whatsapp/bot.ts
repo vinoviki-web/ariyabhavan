@@ -6,7 +6,7 @@ import { queuePositions } from '../engine/queue.js';
 import { normalizeIndianMobile } from '../floor/phone.js';
 import { sharingEnabled, type FloorService } from '../floor/service.js';
 import { loadFloor } from '../floor/store.js';
-import { registrationState } from './hours.js';
+import { refusalReason, registrationState, type RefusalReason } from './hours.js';
 import { enqueue, recordInbound } from './outbox.js';
 import { ID, seatText, T, type StatusKind } from './texts.js';
 import type { InboundMessage, Lang, OutboundMessage } from './types.js';
@@ -127,7 +127,7 @@ export class WhatsAppBot {
       return this.say(phone, T.alreadyHasToken(lang, active.number, active.status));
     }
     const reg = await registrationState(this.db, this.clock(), this.staffAvailable());
-    if (!reg.open) return this.say(phone, reg.noStaff ? T.registerAtEntrance(lang) : T.closed(lang, reg.hours, reg.mode === 'EMERGENCY'));
+    if (!reg.open) return this.refuse(phone, lang, reg);
 
     if (session?.flow === 'REGISTER') return this.prompt(phone, lang, session); // resume where they stopped
     const fresh: Session = { flow: 'REGISTER', step: 'SIZE', data: {} };
@@ -216,7 +216,7 @@ export class WhatsAppBot {
 
   private async confirm(phone: string, lang: Lang, s: Session, profileName: string | null) {
     const reg = await registrationState(this.db, this.clock(), this.staffAvailable());
-    if (!reg.open) return this.say(phone, reg.noStaff ? T.registerAtEntrance(lang) : T.closed(lang, reg.hours, reg.mode === 'EMERGENCY'));
+    if (!reg.open) return this.refuse(phone, lang, reg);
     const partySize = s.data.partySize as number;
     const sharing = Boolean(s.data.sharing);
     try {
@@ -311,6 +311,16 @@ export class WhatsAppBot {
 
   /** Set by the WhatsApp service so dashboards refresh when a change request arrives. */
   onRequest: () => void = () => {};
+
+  /** Set by the app to log why a WhatsApp registration was refused. Only the reason is passed, never customer details. */
+  onRegistrationRefused: (reason: RefusalReason) => void = () => {};
+
+  /** The customer is told why no token can be given now; the reason is reported for the log. */
+  private refuse(phone: string, lang: Lang, reg: Awaited<ReturnType<typeof registrationState>>) {
+    const reason = refusalReason(reg);
+    if (reason) this.onRegistrationRefused(reason);
+    return this.say(phone, reg.noStaff ? T.registerAtEntrance(lang) : T.closed(lang, reg.hours, reg.mode === 'EMERGENCY'));
+  }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 

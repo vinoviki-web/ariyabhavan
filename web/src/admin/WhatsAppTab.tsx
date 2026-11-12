@@ -15,10 +15,11 @@ const showPhone = (p: string) => (p.startsWith('+91') && p.length === 13 ? `+91 
 function outcome(m: WaLogEntry): { label: string; color: string } {
   if (m.direction === 'IN') return { label: 'received', color: 'gray' };
   if (m.status === 'SKIPPED') {
-    return m.error === 'NOT_ON_TEST_LIST'
-      ? { label: 'held: test mode', color: 'orange' }
-      : { label: 'not sent: no consent / 24 h passed', color: 'gray' };
+    if (m.error === 'NOT_ON_TEST_LIST') return { label: 'held: test mode', color: 'orange' };
+    if (m.error === 'OUT_OF_DATE') return { label: 'not sent: out of date', color: 'gray' };
+    return { label: 'not sent: no consent / 24 h passed', color: 'gray' };
   }
+  if (m.status === 'FAILED' && m.retryAt) return { label: `failed: trying again at ${timeOf(m.retryAt)}`, color: 'yellow' };
   if (m.status === 'FAILED' || m.deliveryStatus === 'failed') return { label: 'failed', color: 'red' };
   if (m.status === 'PENDING') return { label: 'waiting', color: 'yellow' };
   if (m.deliveryStatus === 'read') return { label: 'read', color: 'teal' };
@@ -35,6 +36,8 @@ export function WhatsAppTab() {
 
   return (
     <Stack>
+      <RegistrationPanel />
+
       <Paper withBorder p="md">
         <Stack gap="xs">
           <Group justify="space-between">
@@ -101,6 +104,47 @@ export function WhatsAppTab() {
 
       <MessageLog />
     </Stack>
+  );
+}
+
+/**
+ * Can WhatsApp customers get a token right now? If not, why, and what to do (Q56, Q66).
+ * Only the host screen, paper entry and Admin → Tables count as staff screens; this page does not.
+ */
+function RegistrationPanel() {
+  const q = useQuery({ queryKey: ['admin', 'whatsapp', 'registration'], queryFn: api.whatsappRegistration, refetchInterval: 15_000 });
+  const r = q.data;
+  const screens = r ? `Staff screens online: ${r.screensOnline}` : '';
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Title order={5}>WhatsApp registration</Title>
+          {r && (
+            <Badge variant="light" color={r.open ? 'teal' : r.reason === 'NO_STAFF_SCREEN' ? 'orange' : r.reason === 'EMERGENCY' ? 'red' : 'gray'}>
+              {r.open ? 'Open' : r.reason === 'NO_STAFF_SCREEN' ? 'Paused' : 'Closed'}
+            </Badge>
+          )}
+        </Group>
+        {!r ? (
+          <Text size="sm" c="dimmed">{q.isLoading ? 'Checking…' : 'Could not check.'}</Text>
+        ) : r.open ? (
+          <Text size="sm">Customers can get a token on WhatsApp. {screens}.</Text>
+        ) : r.reason === 'NO_STAFF_SCREEN' ? (
+          <Alert color="orange" title="Paused: no staff screen is open">
+            No host screen has been open{r.pausedSince ? ` since ${timeOf(r.pausedSince)}` : ''}, so after {r.graceMinutes} minutes WhatsApp
+            stopped giving tokens. Customers are told to register at the entrance. Open the host screen on a tablet and keep it open: WhatsApp
+            registration starts again at once. (This Admin page does not count as a staff screen.)
+          </Alert>
+        ) : r.reason === 'OUTSIDE_HOURS' ? (
+          <Text size="sm">Closed: outside opening hours ({r.hours.open}–{r.hours.close}). STATUS and CANCEL still work. {screens}.</Text>
+        ) : r.reason === 'EMERGENCY' ? (
+          <Alert color="red" title="Closed: emergency">No new tokens until an admin reopens the restaurant in Admin → Restaurant.</Alert>
+        ) : (
+          <Text size="sm">Closed: the queue is closed for new tokens (reopen it in Admin → Restaurant). STATUS and CANCEL still work. {screens}.</Text>
+        )}
+      </Stack>
+    </Paper>
   );
 }
 
@@ -213,7 +257,7 @@ function MessageLog() {
                       </Table.Td>
                       <Table.Td>
                         <Badge size="sm" variant="light" color={r.color}>{r.label}</Badge>
-                        {m.error && m.error !== 'NOT_ON_TEST_LIST' && m.error !== 'NO_SERVICE_WINDOW' && (
+                        {m.error && !['NOT_ON_TEST_LIST', 'NO_SERVICE_WINDOW', 'OUT_OF_DATE'].includes(m.error) && (
                           <Text size="xs" c="red" maw={260}>{m.error}</Text>
                         )}
                       </Table.Td>

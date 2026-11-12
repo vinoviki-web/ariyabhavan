@@ -35,6 +35,9 @@ function DevMailTab() {
 
 /** Admin-only area (Q47). The server enforces admin access on every action. */
 export function AdminScreen({ user }: { user: User }) {
+  // The Dev email page only exists while emails are kept on the server (MAIL_MODE=dev), not with real email.
+  const conn = useQuery({ queryKey: ['admin', 'connections'], queryFn: api.connections });
+  const devMail = conn.data?.mail === 'dev';
   return (
     <Tabs defaultValue="restaurant" keepMounted={false}>
       <Tabs.List mb="md">
@@ -45,7 +48,7 @@ export function AdminScreen({ user }: { user: User }) {
         <Tabs.Tab value="reports">Reports</Tabs.Tab>
         <Tabs.Tab value="whatsapp">WhatsApp</Tabs.Tab>
         <Tabs.Tab value="audit">Audit log</Tabs.Tab>
-        <Tabs.Tab value="mail">Dev email</Tabs.Tab>
+        {devMail && <Tabs.Tab value="mail">Dev email</Tabs.Tab>}
       </Tabs.List>
       <Tabs.Panel value="restaurant">
         <RestaurantTab />
@@ -68,9 +71,11 @@ export function AdminScreen({ user }: { user: User }) {
       <Tabs.Panel value="audit">
         <AuditTab />
       </Tabs.Panel>
-      <Tabs.Panel value="mail">
-        <DevMailTab />
-      </Tabs.Panel>
+      {devMail && (
+        <Tabs.Panel value="mail">
+          <DevMailTab />
+        </Tabs.Panel>
+      )}
     </Tabs>
   );
 }

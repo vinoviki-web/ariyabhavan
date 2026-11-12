@@ -25,5 +25,16 @@ export async function registrationState(db: DbOrTx, at: Date, staffAvailable = t
   const inHours = withinHours(at, hours);
   // Paused when the restaurant's screens are offline (internet down): staff are on paper (Q66).
   const noStaff = mode === 'OPEN' && inHours && !staffAvailable;
-  return { open: mode === 'OPEN' && inHours && !noStaff, mode, hours, noStaff };
+  return { open: mode === 'OPEN' && inHours && !noStaff, mode, hours, noStaff, inHours };
+}
+
+/** Why WhatsApp isn't giving new tokens right now, or null when it is. Safe to log: no customer details. */
+export type RefusalReason = 'NO_STAFF_SCREEN' | 'OUTSIDE_HOURS' | 'QUEUE_CLOSED' | 'EMERGENCY';
+
+export function refusalReason(reg: { open: boolean; mode: OperatingMode; inHours: boolean; noStaff: boolean }): RefusalReason | null {
+  if (reg.open) return null;
+  if (reg.mode === 'EMERGENCY') return 'EMERGENCY';
+  if (reg.mode === 'CLOSED') return 'QUEUE_CLOSED';
+  if (!reg.inHours) return 'OUTSIDE_HOURS';
+  return 'NO_STAFF_SCREEN';
 }

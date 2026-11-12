@@ -3,6 +3,11 @@
 Open the dashboard from the tablet's home screen and sign in with **your own** email and password.
 Never share your password. If you forget it, tap **Forgot password?**
 
+**Keep the host screen open on a tablet the whole time the restaurant is open.** If no host screen is
+open for 3 minutes, WhatsApp stops giving tokens and tells customers to register at the entrance. This
+protects the queue when the internet is down. Opening the host screen again starts WhatsApp tokens at
+once. (The Admin pages don't count, except Admin → Tables.)
+
 ---
 
 ## 1. A customer arrives
@@ -53,6 +58,9 @@ next customer is called quickly.
 3. When the screen works again, open **Paper tokens** and enter each paper token. If the customer
    has already left, enter them too, as history.
 4. Tell the manager.
+
+While no screen is working, WhatsApp customers are automatically told to register with you at the
+entrance. They can still check STATUS and CANCEL on WhatsApp.
 
 ## 6. Remember
 

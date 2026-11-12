@@ -60,7 +60,7 @@ async function setup(env: Record<string, string> = META_ENV) {
   const say = (from: string, text: string) =>
     webhook({
       object: 'whatsapp_business_account',
-      entry: [{ changes: [{ field: 'messages', value: { contacts: [{ wa_id: from, profile: { name: 'Owner' } }], messages: [{ id: `wamid.in${++inId}`, from, type: 'text', text: { body: text } }] } }] }],
+      entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: META_ENV.META_PHONE_NUMBER_ID }, contacts: [{ wa_id: from, profile: { name: 'Owner' } }], messages: [{ id: `wamid.in${++inId}`, from, type: 'text', text: { body: text } }] } }] }],
     });
   return { t, admin, staff, setDelivery, webhook, say };
 }
@@ -137,7 +137,7 @@ describe('test mode: automatic messages only reach the listed numbers', () => {
     await s.say(MY_PHONE, 'hi');
     await s.webhook({
       object: 'whatsapp_business_account',
-      entry: [{ changes: [{ field: 'messages', value: { statuses: [{ id: 'wamid.1', status: 'read', recipient_id: MY_PHONE }] } }] }],
+      entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: META_ENV.META_PHONE_NUMBER_ID }, statuses: [{ id: 'wamid.1', status: 'read', recipient_id: MY_PHONE }] } }] }],
     });
     const { messages } = (await s.t.app.inject({ method: 'GET', url: '/api/admin/whatsapp/messages', cookies: s.admin })).json();
     expect(messages[0]).toMatchObject({ direction: 'OUT', phone: '+919876500001', status: 'SENT', deliveryStatus: 'read' });

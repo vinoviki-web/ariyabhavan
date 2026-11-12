@@ -97,9 +97,28 @@ Every switch is recorded in the audit log.
 
 ### Testing the 4 messages with your own phone
 
+First, **open the host screen** (the main dashboard page) in another tab or on a tablet, and leave it
+open. With no host screen open for 3 minutes, the bot answers "Join the queue" with "please register
+with our staff at the entrance" (the internet-outage rule, Q66). The Admin pages don't count as a host
+screen.
+
 Open **Admin → WhatsApp**:
+- **WhatsApp registration** should say **Open**. If it says **Paused**, open the host screen.
 - **Connection** should say **Connected**, sending from Meta's test number.
 - The **message log** shows every message with its result: sent, delivered, read, failed, or held.
+  If the internet drops, a message shows "failed: trying again at …". It is tried again after 30 s, then
+  1, 2, 5 and 10 minutes, so it survives an outage of up to about 18 minutes. A message that no longer
+  fits (for example "table ready" after the customer is already seated) shows "not sent: out of date".
+  A refusal from Meta that cannot change, such as a number not on the test recipient list, is not retried.
+
+**If Meta's Test button reaches the app but real messages from your phone don't** (they appear only
+under **Check test webhooks** in Meta), your WhatsApp Business Account isn't subscribed to your app.
+Subscribe it once, with the account ID from **API Setup**:
+```bash
+curl -X POST "https://graph.facebook.com/v25.0/<WhatsApp Business Account ID>/subscribed_apps" \
+  -H "Authorization: Bearer <your access token>"
+```
+It answers `{"success":true}`. Do the same for the restaurant's own account in part D.
 
 | What to test | How |
 |---|---|

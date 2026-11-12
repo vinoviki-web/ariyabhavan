@@ -94,6 +94,15 @@ export type WhatsAppOverview = {
   account: Checked<{ phoneNumber: string | null; name: string | null; quality: string | null }> | null;
   templates: Checked<{ list: { name: string; language: string; status: string; rejectedReason: string | null }[] }> | null;
 };
+/** Whether WhatsApp customers can get a token right now (Q56, Q66). */
+export type WhatsAppRegistration = {
+  open: boolean;
+  reason: 'NO_STAFF_SCREEN' | 'OUTSIDE_HOURS' | 'QUEUE_CLOSED' | 'EMERGENCY' | null;
+  hours: { open: string; close: string };
+  screensOnline: number;
+  pausedSince: string | null;
+  graceMinutes: number;
+};
 export type WaLogEntry = {
   id: number;
   at: string;
@@ -105,6 +114,8 @@ export type WaLogEntry = {
   deliveryStatus: string | null;
   templateName: string | null;
   error: string | null;
+  /** A failed message that will be tried again at this time. */
+  retryAt: string | null;
 };
 
 export type WaMessage = {
@@ -359,6 +370,7 @@ export const api = {
   connections: () =>
     request<{ whatsapp: 'simulator' | 'meta'; graphVersion: string | null; mail: 'dev' | 'smtp'; appUrl: string; lastBackupAt: string | null }>('GET', '/admin/connections'),
   whatsappOverview: () => request<WhatsAppOverview>('GET', '/admin/whatsapp/overview'),
+  whatsappRegistration: () => request<WhatsAppRegistration>('GET', '/admin/whatsapp/registration'),
   setWhatsAppDelivery: (policy: DeliveryPolicy) => request<{ policy: DeliveryPolicy }>('PUT', '/admin/whatsapp/delivery', policy),
   whatsappMessages: () => request<{ messages: WaLogEntry[] }>('GET', '/admin/whatsapp/messages?limit=100'),
   testWhatsApp: (phone: string) => request<{ ok: true; providerMessageId: string | null }>('POST', '/admin/whatsapp/test', { phone }),

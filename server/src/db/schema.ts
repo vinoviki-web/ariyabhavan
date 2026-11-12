@@ -249,6 +249,8 @@ export const waMessages = pgTable(
     deliveryStatus: text('delivery_status'),
     /** Set when an approved template was used (outside the 24-hour window). */
     templateName: text('template_name'),
+    /** A failed message is tried again from this time; empty once it has been given up on. */
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     sentAt: timestamp('sent_at', { withTimezone: true }),
   },

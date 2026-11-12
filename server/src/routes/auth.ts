@@ -81,9 +81,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     return { ok: true };
   });
 
-  app.get('/me', { preHandler: app.requireUser }, async (req) => ({ user: req.user }));
+  app.get('/me', { preHandler: app.requireSignedIn }, async (req) => ({ user: req.user }));
 
-  app.post('/change-password', { preHandler: app.requireUser }, async (req, reply) => {
+  app.post('/change-password', { preHandler: app.requireSignedIn }, async (req, reply) => {
     const { currentPassword, newPassword } = changePasswordBody.parse(req.body);
     const userId = req.user!.id;
     const [user] = await db.select().from(staffUsers).where(eq(staffUsers.id, userId)).limit(1);

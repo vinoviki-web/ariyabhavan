@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../src/config.js';
-import { customers, waMessages } from '../../src/db/schema.js';
+import { customers, tokens, waMessages } from '../../src/db/schema.js';
 import { setDeliveryPolicy } from '../../src/whatsapp/delivery.js';
 import { MetaCloudGateway } from '../../src/whatsapp/gateway.js';
 import { renderTemplate, TEMPLATES } from '../../src/whatsapp/templates.js';
@@ -113,9 +113,11 @@ describe('with Meta WhatsApp switched on (fake Meta server)', () => {
       payload: raw,
     });
   };
-  const incoming = (id: string, from: string, message: object, name = 'Priya') => ({
+  // Real Meta events say which of our numbers they are for (value.metadata.phone_number_id).
+  const ours = { display_phone_number: '15550100000', phone_number_id: META_ENV.META_PHONE_NUMBER_ID };
+  const incoming = (id: string, from: string, message: object, name = 'Priya', metadata: unknown = ours) => ({
     object: 'whatsapp_business_account',
-    entry: [{ changes: [{ field: 'messages', value: { contacts: [{ wa_id: from, profile: { name } }], messages: [{ id, from, ...message }] } }] }],
+    entry: [{ changes: [{ field: 'messages', value: { metadata, contacts: [{ wa_id: from, profile: { name } }], messages: [{ id, from, ...message }] } }] }],
   });
 
   it('answers Meta’s one-time webhook check only with the right verify word', async () => {
@@ -131,6 +133,86 @@ describe('with Meta WhatsApp switched on (fake Meta server)', () => {
     expect((await webhook(body, 'sha256=deadbeef')).statusCode).toBe(401);
     expect((await t.app.inject({ method: 'POST', url: '/api/whatsapp/webhook', headers: { 'content-type': 'application/json' }, payload: JSON.stringify(body) })).statusCode).toBe(401);
     expect(sent).toHaveLength(0);
+  });
+
+  describe('only events for our own WhatsApp number are used', () => {
+    // What Meta's "Test" button sends: a made-up number ID and sender.
+    const sample = () =>
+      incoming('wamid.SAMPLE', '16315551181', { type: 'text', text: { body: 'this is a text message' } }, 'test user name', {
+        display_phone_number: '16505551111',
+        phone_number_id: '123456123',
+      });
+    const nothingStored = async () => {
+      expect(await t.db.select().from(customers)).toHaveLength(0);
+      expect(await t.db.select().from(waMessages)).toHaveLength(0);
+      expect(await t.db.select().from(tokens)).toHaveLength(0);
+      expect(sent).toHaveLength(0);
+    };
+
+    it('ignores Meta’s sample event: no contact, message, token or reply, and a safe log line', async () => {
+      // With logging off, every request shares the app's logger, so this sees req.log.warn too.
+      const warn = vi.spyOn(t.app.log, 'warn');
+      const res = await webhook(sample());
+      expect(res.statusCode).toBe(200); // still 200, so Meta doesn't retry
+      await t.app.whatsapp.idle();
+      await nothingStored();
+
+      expect(warn).toHaveBeenCalledWith(
+        { reason: 'phone number ID does not match', messages: 1, statuses: 0 },
+        'WhatsApp webhook event ignored: not for our WhatsApp number',
+      );
+      const logged = JSON.stringify(warn.mock.calls);
+      for (const secret of ['this is a text message', '16315551181', 'test user name', '123456123', META_ENV.META_APP_SECRET, META_ENV.META_ACCESS_TOKEN]) {
+        expect(logged).not.toContain(secret);
+      }
+    });
+
+    it('ignores events with missing or malformed number IDs', async () => {
+      const hi = { type: 'text', text: { body: 'hi' } };
+      // No metadata at all. (Passing undefined to incoming() would use its default, our own number.)
+      const noMetadata = incoming('wamid.nometa', '919876500001', hi);
+      delete (noMetadata.entry[0]!.changes[0]!.value as { metadata?: unknown }).metadata;
+      expect((await webhook(noMetadata)).statusCode).toBe(200);
+
+      const cases: unknown[] = [
+        {}, // metadata without a number ID
+        null,
+        'not-an-object',
+        { phone_number_id: Number(META_ENV.META_PHONE_NUMBER_ID) }, // a number, not text
+        { phone_number_id: [META_ENV.META_PHONE_NUMBER_ID] },
+        { phone_number_id: '' },
+        { phone_number_id: ` ${META_ENV.META_PHONE_NUMBER_ID}` },
+      ];
+      for (const [i, metadata] of cases.entries()) {
+        const res = await webhook(incoming(`wamid.bad${i}`, '919876500001', hi, 'Priya', metadata));
+        expect(res.statusCode, JSON.stringify(metadata)).toBe(200);
+      }
+      await t.app.whatsapp.idle();
+      await nothingStored();
+    });
+
+    it('in a mixed delivery, uses the event for our number and skips the other', async () => {
+      const ourEvent = incoming('wamid.mine', '919876500001', { type: 'text', text: { body: 'hi' } }).entry[0]!.changes[0]!;
+      const body = { object: 'whatsapp_business_account', entry: [{ changes: [sample().entry[0]!.changes[0]!, ourEvent] }] };
+      expect((await webhook(body)).statusCode).toBe(200);
+      await t.app.whatsapp.idle();
+      expect((await t.db.select().from(customers)).map((c) => c.phone)).toEqual(['+919876500001']);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.body).toMatchObject({ to: '919876500001' });
+    });
+
+    it('ignores delivery receipts for another number', async () => {
+      await webhook(incoming('wamid.in7', '919876500004', { type: 'text', text: { body: 'hi' } }));
+      await t.app.whatsapp.idle();
+      await webhook({ entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '123456123' }, statuses: [{ id: 'wamid.1', status: 'read' }] } }] }] });
+      const [out] = await t.db.select().from(waMessages).where(eq(waMessages.providerMessageId, 'wamid.1'));
+      expect(out!.deliveryStatus).toBeNull();
+    });
+
+    it('still checks the signature first: a sample event with a bad signature is refused', async () => {
+      expect((await webhook(sample(), 'sha256=deadbeef')).statusCode).toBe(401);
+      await nothingStored();
+    });
   });
 
   it('a customer messages; the bot answers through Meta, and a repeated webhook is ignored', async () => {
@@ -164,7 +246,7 @@ describe('with Meta WhatsApp switched on (fake Meta server)', () => {
   it('records delivery receipts and failures', async () => {
     await webhook(incoming('wamid.in6', '919876500003', { type: 'text', text: { body: 'hi' } }));
     await t.app.whatsapp.idle();
-    const statuses = (s: object) => ({ entry: [{ changes: [{ field: 'messages', value: { statuses: [s] } }] }] });
+    const statuses = (s: object) => ({ entry: [{ changes: [{ field: 'messages', value: { metadata: ours, statuses: [s] } }] }] });
     await webhook(statuses({ id: 'wamid.1', status: 'delivered' }));
     let [out] = await t.db.select().from(waMessages).where(eq(waMessages.providerMessageId, 'wamid.1'));
     expect(out!.deliveryStatus).toBe('delivered');

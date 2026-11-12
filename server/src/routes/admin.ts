@@ -12,6 +12,7 @@ import { reportToExcel } from '../reports/excel.js';
 import { reportToPdf } from '../reports/pdf.js';
 import { getDeliveryPolicy, setDeliveryPolicy } from '../whatsapp/delivery.js';
 import { MetaCloudGateway } from '../whatsapp/gateway.js';
+import { refusalReason, registrationState } from '../whatsapp/hours.js';
 import { TEMPLATES, type TemplateName } from '../whatsapp/templates.js';
 
 const actorOf = (req: FastifyRequest): Actor => ({ id: req.user!.id, role: req.user!.role });
@@ -167,6 +168,19 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     await recordAudit(app.db, { actorId: actorOf(req).id, action: 'WHATSAPP_TEST_SENT', details: { to: normalized.slice(-4) } });
     return { ok: true, providerMessageId: result.providerMessageId };
   });
+  // Whether WhatsApp customers can get a token right now, and if not, why (Q56, Q66). Read-only.
+  app.get('/whatsapp/registration', async () => {
+    const staff = app.presence.snapshot();
+    const reg = await registrationState(app.db, new Date(), staff.available);
+    return {
+      open: reg.open,
+      reason: refusalReason(reg),
+      hours: reg.hours,
+      screensOnline: staff.screensOnline,
+      pausedSince: reg.noStaff ? staff.pausedSince : null,
+      graceMinutes: staff.graceMinutes,
+    };
+  });
   // WhatsApp screen (Phase 8): account check, template approvals, test/live switch and message log.
   app.get('/whatsapp/overview', async () => {
     const gateway = app.whatsapp.gateway;
@@ -230,6 +244,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
           deliveryStatus: m.deliveryStatus,
           templateName: m.templateName,
           error: m.error,
+          retryAt: m.status === 'FAILED' ? (m.nextAttemptAt?.toISOString() ?? null) : null,
         };
       }),
     };

@@ -43,6 +43,13 @@
       "when": 1794165495393,
       "tag": "0005_meta_whatsapp",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794474093368,
+      "tag": "0006_retry_wait",
+      "breakpoints": true
     }
   ]
 }

@@ -130,8 +130,20 @@ export class MetaCloudGateway implements WhatsAppGateway {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const data = (await res.json().catch(() => ({}))) as T & { error?: { message?: string; code?: number } };
-    if (!res.ok) throw new Error(describeMetaError(res.status, data.error));
+    if (!res.ok) throw new WhatsAppApiError(res.status, data.error?.code, describeMetaError(res.status, data.error));
     return data;
+  }
+}
+
+/** Meta answered, but refused the request. `code` is Meta's error code, for example 131030. */
+export class WhatsAppApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: number | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WhatsAppApiError';
   }
 }
 

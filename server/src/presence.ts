@@ -35,4 +35,15 @@ export class StaffPresence {
   get connectedScreens() {
     return this.connected;
   }
+
+  /** For the admin page: how many staff screens are online, and since when WhatsApp has been paused (if it is). */
+  snapshot() {
+    const available = this.staffAvailable();
+    return {
+      screensOnline: this.connected,
+      available,
+      pausedSince: available ? null : new Date(this.lastSeen + this.graceMs),
+      graceMinutes: this.graceMs / 60_000,
+    };
+  }
 }

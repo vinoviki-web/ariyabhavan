@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { allocations, auditEvents, tokens, waMessages } from '../src/db/schema.js';
+import { io as connect } from 'socket.io-client';
+import { allocations, auditEvents, settings, tokens, waMessages } from '../src/db/schema.js';
 import { StaffPresence } from '../src/presence.js';
 import { ID } from '../src/whatsapp/texts.js';
 import { createTestApp, createUser, sessionCookie } from './helpers.js';
@@ -163,5 +164,94 @@ describe('WhatsApp pauses when no staff screen is online (Q66)', () => {
     await t.app.whatsapp.receive({ phone: '9876500003', text: 'status' });
     const [status] = (await t.db.select().from(waMessages).where(eq(waMessages.phone, '+919876500003')).orderBy(waMessages.id)).slice(-1);
     expect((status!.body as { text: string }).text).toContain(`Token ${existing.number}`);
+  });
+});
+
+describe('seeing why WhatsApp gives no tokens (Q56, Q66)', () => {
+  let admin: Record<string, string>;
+  beforeEach(async () => {
+    await createUser(t.db, { email: 'admin@test.local', password: 'correct-horse', role: 'ADMIN' });
+    admin = sessionCookie(
+      await t.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'admin@test.local', password: 'correct-horse' } }),
+    );
+  });
+  const registration = async () => (await t.app.inject({ method: 'GET', url: '/api/admin/whatsapp/registration', cookies: admin })).json();
+  const setSetting = (key: string, value: unknown) => t.db.update(settings).set({ value }).where(eq(settings.key, key));
+  const lastReply = async (phone: string) =>
+    ((await t.db.select().from(waMessages).where(eq(waMessages.phone, `+91${phone}`)).orderBy(waMessages.id)).at(-1)!.body as { text: string }).text;
+
+  it('presence snapshot: screens online, and since when WhatsApp is paused', () => {
+    let now = 0;
+    const p = new StaffPresence(3 * 60_000, () => now);
+    p.connect();
+    p.connect();
+    expect(p.snapshot()).toEqual({ screensOnline: 2, available: true, pausedSince: null, graceMinutes: 3 });
+    now = 60_000;
+    p.disconnect();
+    p.disconnect(); // last screen closed at minute 1
+    now = 10 * 60_000;
+    expect(p.snapshot()).toEqual({ screensOnline: 0, available: false, pausedSince: new Date(4 * 60_000), graceMinutes: 3 });
+  });
+
+  it('the admin page shows open, paused (no staff screen), outside hours, closed and emergency', async () => {
+    expect(await registration()).toMatchObject({ open: true, reason: null, pausedSince: null, graceMinutes: 3 });
+
+    const offline = vi.spyOn(t.app.presence, 'staffAvailable').mockReturnValue(false);
+    const paused = await registration();
+    expect(paused).toMatchObject({ open: false, reason: 'NO_STAFF_SCREEN', screensOnline: 0 });
+    expect(typeof paused.pausedSince).toBe('string');
+
+    // Opening hours win over the staff check: outside hours it says "outside hours", not "paused".
+    await setSetting('openingHours', { open: '00:00', close: '00:00' });
+    expect(await registration()).toMatchObject({ open: false, reason: 'OUTSIDE_HOURS', pausedSince: null, hours: { open: '00:00', close: '00:00' } });
+    offline.mockRestore();
+
+    await setSetting('openingHours', { open: '00:00', close: '24:00' });
+    await setSetting('operatingMode', 'CLOSED');
+    expect(await registration()).toMatchObject({ open: false, reason: 'QUEUE_CLOSED' });
+    await setSetting('operatingMode', 'EMERGENCY');
+    expect(await registration()).toMatchObject({ open: false, reason: 'EMERGENCY' });
+  });
+
+  it('only admins can see it', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/api/admin/whatsapp/registration', cookies: staff });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('a refused registration is logged with the reason only: no phone number or message', async () => {
+    const warn = vi.spyOn(t.app.log, 'warn');
+    const info = vi.spyOn(t.app.log, 'info');
+    vi.spyOn(t.app.presence, 'staffAvailable').mockReturnValue(false);
+    for (const input of [{ text: 'hi' }, { replyId: ID.LANG_EN }, { text: 'register' }]) {
+      await t.app.whatsapp.receive({ phone: '9876500005', profileName: 'Kavya', ...input });
+    }
+    expect(await lastReply('9876500005')).toContain('register with our staff at the entrance');
+    expect(warn).toHaveBeenCalledWith({ reason: 'NO_STAFF_SCREEN' }, 'WhatsApp registration refused: no staff screen online (open the host screen)');
+
+    await setSetting('openingHours', { open: '00:00', close: '00:00' });
+    await t.app.whatsapp.receive({ phone: '9876500005', text: 'register' });
+    expect(info).toHaveBeenCalledWith({ reason: 'OUTSIDE_HOURS' }, 'WhatsApp registration refused');
+
+    const logged = JSON.stringify([...warn.mock.calls, ...info.mock.calls]);
+    for (const secret of ['9876500005', 'Kavya', 'register']) expect(logged).not.toContain(secret);
+    expect(await t.db.select().from(tokens)).toHaveLength(0); // no token while refused
+  });
+
+  it('a real host-screen connection is counted, and with it a WhatsApp customer gets a token', async () => {
+    await t.app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = t.app.server.address() as { port: number };
+    const screen = connect(`http://127.0.0.1:${port}`, { path: '/socket.io', transports: ['websocket'], extraHeaders: { cookie: `sid=${staff.sid}` } });
+    await new Promise<void>((resolve, reject) => {
+      screen.on('connect', () => resolve());
+      screen.on('connect_error', reject);
+    });
+    await vi.waitFor(async () => expect(await registration()).toMatchObject({ open: true, screensOnline: 1 }));
+
+    const token = await whatsappToken('9876500006');
+    expect(token).toMatchObject({ status: 'WAITING', partySize: 4, source: 'WHATSAPP' });
+    expect(await lastReply('9876500006')).toContain(`${token.number}`);
+
+    screen.close();
+    await vi.waitFor(async () => expect((await registration()).screensOnline).toBe(0));
   });
 });

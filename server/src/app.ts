@@ -5,7 +5,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import { findSessionUser, SESSION_COOKIE, type SessionUser } from './auth/sessions.js';
+import { deleteExpiredSessions, findSessionUser, SESSION_COOKIE, type SessionUser } from './auth/sessions.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { AppError } from './errors.js';
@@ -30,6 +30,9 @@ declare module 'fastify' {
   interface FastifyInstance {
     db: Db;
     config: Config;
+    /** Signed in, even with a temporary password still to change. Only for /me and changing the password. */
+    requireSignedIn: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
+    /** Signed in and past the first-sign-in password change. */
     requireUser: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     /** Tells every open dashboard to refresh, and sends any WhatsApp messages now due. */
@@ -90,11 +93,18 @@ export async function buildApp({ db, config, logger = true }: AppOptions) {
     req.user = token ? await findSessionUser(db, token) : null;
   });
 
+  app.decorate('requireSignedIn', async (req: FastifyRequest, reply: FastifyReply) => {
+    if (!req.user) return reply.code(401).send({ error: 'NOT_SIGNED_IN' });
+  });
+  // A temporary password (new account or admin reset) must be changed before anything else (Q49).
+  // The dashboard already shows only the change-password page; this stops direct API calls too.
   app.decorate('requireUser', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.user) return reply.code(401).send({ error: 'NOT_SIGNED_IN' });
+    if (req.user.mustChangePassword) return reply.code(403).send({ error: 'PASSWORD_CHANGE_REQUIRED' });
   });
   app.decorate('requireAdmin', async (req: FastifyRequest, reply: FastifyReply) => {
     if (!req.user) return reply.code(401).send({ error: 'NOT_SIGNED_IN' });
+    if (req.user.mustChangePassword) return reply.code(403).send({ error: 'PASSWORD_CHANGE_REQUIRED' });
     if (req.user.role !== 'ADMIN') return reply.code(403).send({ error: 'ADMIN_ONLY' });
   });
 
@@ -118,6 +128,20 @@ export async function buildApp({ db, config, logger = true }: AppOptions) {
     'whatsapp',
     new WhatsAppService(db, app.floor, whatsappGateway, () => io.emit('floor:changed'), logError, () => app.presence.staffAvailable()),
   );
+  // Why a WhatsApp customer got no token: the reason only, never the phone number or message.
+  app.whatsapp.bot.onRegistrationRefused = (reason) => {
+    const message = 'WhatsApp registration refused';
+    if (reason === 'NO_STAFF_SCREEN') app.log.warn({ reason }, `${message}: no staff screen online (open the host screen)`);
+    else app.log.info({ reason }, message);
+  };
+  // A WhatsApp message that could not be sent: type, error code and retry plan only.
+  app.whatsapp.onSendFailed = (f) =>
+    app.log.warn(
+      f,
+      f.retryInSeconds === null
+        ? 'WhatsApp message not sent: given up (see Admin → WhatsApp)'
+        : `WhatsApp message not sent: trying again in ${f.retryInSeconds} s`,
+    );
   app.decorate('tableAdmin', new TableAdmin(db, () => app.notifyFloorChanged()));
   app.decorate('offline', new OfflineEntryService(db, () => app.notifyFloorChanged()));
   app.decorate('reports', new ReportService(db));
@@ -132,13 +156,17 @@ export async function buildApp({ db, config, logger = true }: AppOptions) {
   const retry = setInterval(() => app.whatsapp.flush().catch(logError), 30_000);
   retry.unref();
   // Save last week's and last month's reports once they have ended (Q64): at start-up, then hourly.
-  const saveReports = () => app.reports.savePeriodicReports().catch(logError);
-  app.addHook('onReady', async () => void saveReports());
-  const reportTimer = setInterval(saveReports, 3600_000);
-  reportTimer.unref();
+  // Also remove expired sign-in sessions, so the sessions table doesn't grow for ever.
+  const hourly = () => {
+    app.reports.savePeriodicReports().catch(logError);
+    deleteExpiredSessions(db).catch(logError);
+  };
+  app.addHook('onReady', async () => void hourly());
+  const hourlyTimer = setInterval(hourly, 3600_000);
+  hourlyTimer.unref();
   app.addHook('onClose', async () => {
     clearInterval(retry);
-    clearInterval(reportTimer);
+    clearInterval(hourlyTimer);
     await app.whatsapp.idle().catch(() => {});
   });
 

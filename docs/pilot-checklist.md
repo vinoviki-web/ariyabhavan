@@ -29,6 +29,9 @@
 - [ ] The Mac is on, on the charger, lid open, and connected to the internet.
 - [ ] `npm run pilot -- status` says health OK.
 - [ ] The tablets show the dashboard. All tables are free, except any that really are occupied.
+- [ ] At least one tablet shows the **host screen** and stays on it all day. Without an open host screen,
+      WhatsApp stops giving tokens after 3 minutes. **Admin → WhatsApp → WhatsApp registration** should
+      say **Open**.
 - [ ] The paper sheet and a pen are at the entrance.
 
 **During service**

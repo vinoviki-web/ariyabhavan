@@ -9,6 +9,8 @@ type WebhookBody = {
     changes?: {
       field?: string;
       value?: {
+        /** Which of our WhatsApp numbers the event is for. */
+        metadata?: { phone_number_id?: unknown };
         contacts?: { wa_id: string; profile?: { name?: string } }[];
         messages?: {
           id: string;
@@ -38,7 +40,7 @@ export function validSignature(appSecret: string, raw: Buffer, header: string | 
  * a valid signature made with the app secret, or it is refused.
  */
 export const whatsappWebhookRoutes: FastifyPluginAsync = async (app) => {
-  const { META_VERIFY_TOKEN, META_APP_SECRET } = app.config;
+  const { META_VERIFY_TOKEN, META_APP_SECRET, META_PHONE_NUMBER_ID } = app.config;
 
   // Keep the exact bytes Meta sent: the signature is computed over them.
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) => done(null, body));
@@ -68,6 +70,21 @@ export const whatsappWebhookRoutes: FastifyPluginAsync = async (app) => {
       for (const change of entry.changes ?? []) {
         const value = change.value;
         if (!value) continue;
+        // Only events for our own WhatsApp number. Meta's "Test" button sends sample events with a
+        // made-up number ID; those (and events with no number ID at all) are ignored, so they never
+        // create contacts, messages, tokens or bot replies. The signature was already checked above.
+        const numberId = value.metadata?.phone_number_id;
+        if (typeof numberId !== 'string' || numberId !== META_PHONE_NUMBER_ID) {
+          req.log.warn(
+            {
+              reason: typeof numberId === 'string' ? 'phone number ID does not match' : 'no phone number ID',
+              messages: Array.isArray(value.messages) ? value.messages.length : 0,
+              statuses: Array.isArray(value.statuses) ? value.statuses.length : 0,
+            },
+            'WhatsApp webhook event ignored: not for our WhatsApp number',
+          );
+          continue;
+        }
         const names = new Map((value.contacts ?? []).map((c) => [c.wa_id, c.profile?.name ?? null]));
 
         for (const m of value.messages ?? []) {

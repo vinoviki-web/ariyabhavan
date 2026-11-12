@@ -8,7 +8,7 @@ import type { Actor, FloorService } from '../floor/service.js';
 import { WhatsAppBot } from './bot.js';
 import type { WhatsAppGateway } from './gateway.js';
 import { syncNotifications } from './notifier.js';
-import { dispatchPending, enqueue } from './outbox.js';
+import { dispatchPending, enqueue, type SendFailure } from './outbox.js';
 import { STATUS, T } from './texts.js';
 import type { InboundMessage, Lang } from './types.js';
 
@@ -19,6 +19,8 @@ import type { InboundMessage, Lang } from './types.js';
  */
 export class WhatsAppService {
   readonly bot: WhatsAppBot;
+  /** A message could not be sent (it may be retried). Carries no phone number or message text. */
+  onSendFailed: (failure: SendFailure) => void = () => {};
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -59,7 +61,7 @@ export class WhatsAppService {
 
   private async sendDue() {
     await syncNotifications(this.db);
-    await dispatchPending(this.db, this.gateway);
+    await dispatchPending(this.db, this.gateway, new Date(), (f) => this.onSendFailed(f));
   }
 
   /**

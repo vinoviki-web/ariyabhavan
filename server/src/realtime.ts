@@ -16,6 +16,8 @@ export function attachRealtime(app: FastifyInstance, presence: StaffPresence) {
     const token = cookies[SESSION_COOKIE];
     const user = token ? await findSessionUser(app.db, token).catch(() => null) : null;
     if (!user) return next(new Error('NOT_SIGNED_IN'));
+    // Not a working staff screen until the temporary password is changed; also keeps WhatsApp paused correctly (Q66).
+    if (user.mustChangePassword) return next(new Error('PASSWORD_CHANGE_REQUIRED'));
     socket.data.userId = user.id;
     next();
   });
