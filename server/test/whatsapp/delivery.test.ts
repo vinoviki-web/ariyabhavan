@@ -143,6 +143,85 @@ describe('test mode: automatic messages only reach the listed numbers', () => {
     expect(messages[0]).toMatchObject({ direction: 'OUT', phone: '+919876500001', status: 'SENT', deliveryStatus: 'read' });
     expect(messages[1]).toMatchObject({ direction: 'IN', text: 'hi', status: 'RECEIVED' });
   });
+
+  it('delivery ticks never go backwards when Meta’s receipts arrive out of order', async () => {
+    await s.setDelivery('TEST', ['9876500001']);
+    await s.say(MY_PHONE, 'hi');
+    const receipt = (status: string, errors?: object[]) =>
+      s.webhook({
+        object: 'whatsapp_business_account',
+        entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: META_ENV.META_PHONE_NUMBER_ID }, statuses: [{ id: 'wamid.1', status, recipient_id: MY_PHONE, ...(errors ? { errors } : {}) }] } }] }],
+      });
+    const delivery = async () => (await s.t.db.select().from(waMessages).where(eq(waMessages.providerMessageId, 'wamid.1')))[0]!.deliveryStatus;
+
+    await receipt('read');
+    await receipt('delivered'); // late
+    await receipt('sent'); // later still
+    expect(await delivery()).toBe('read');
+
+    // A failure is always shown.
+    await receipt('failed', [{ code: 131026, title: 'Message undeliverable' }]);
+    expect(await delivery()).toBe('failed');
+    await receipt('delivered');
+    expect(await delivery()).toBe('failed');
+  });
+
+  it('ticks move forward normally: sent → delivered → read', async () => {
+    await s.setDelivery('TEST', ['9876500001']);
+    await s.say(MY_PHONE, 'hi');
+    const receipt = (status: string) =>
+      s.webhook({
+        object: 'whatsapp_business_account',
+        entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: META_ENV.META_PHONE_NUMBER_ID }, statuses: [{ id: 'wamid.1', status, recipient_id: MY_PHONE }] } }] }],
+      });
+    const delivery = async () => (await s.t.db.select().from(waMessages).where(eq(waMessages.providerMessageId, 'wamid.1')))[0]!.deliveryStatus;
+    for (const status of ['sent', 'delivered', 'read']) {
+      await receipt(status);
+      expect(await delivery()).toBe(status);
+    }
+  });
+});
+
+describe('walk-in welcome message', () => {
+  let s: Awaited<ReturnType<typeof setup>>;
+  let meta: ReturnType<typeof fakeMeta>;
+  beforeEach(async () => {
+    meta = fakeMeta();
+    s = await setup();
+    await s.setDelivery('TEST', ['9876500001']);
+  });
+  afterEach(async () => {
+    await s.t.close();
+    vi.unstubAllGlobals();
+  });
+
+  const walkIn = async (sharing: boolean, partySize = 2) => {
+    // The owner wrote to the bot recently, so the welcome goes as a normal message with the full text.
+    await s.say(MY_PHONE, 'hi');
+    const before = meta.sends().length;
+    const res = await s.t.app.inject({
+      method: 'POST',
+      url: '/api/tokens',
+      cookies: s.staff,
+      payload: { phone: '9876500001', partySize, sharing, whatsappUpdates: { language: 'en' } },
+    });
+    expect(res.statusCode).toBe(201);
+    await s.t.app.whatsapp.idle();
+    const sent = meta.sends().slice(before);
+    expect(sent).toHaveLength(1);
+    return JSON.stringify(sent[0]!.body);
+  };
+
+  it('says "Sharing: Yes" when the walk-in agreed to share', async () => {
+    const text = await walkIn(true);
+    expect(text).toContain('Sharing: Yes');
+    expect(text).not.toContain('Sharing: No');
+  });
+
+  it('says "Sharing: No" when the walk-in wants their own table', async () => {
+    const text = await walkIn(false);
+    expect(text).toContain('Sharing: No');
+  });
 });
 
 describe('WhatsApp account check', () => {

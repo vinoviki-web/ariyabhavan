@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt, lte, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { customers, tokens, waMessages } from '../db/schema.js';
 import type { Db } from '../db/client.js';
 import type { DbOrTx } from '../floor/store.js';
@@ -188,10 +188,19 @@ export async function dispatchPending(db: Db, gateway: WhatsAppGateway, now = ne
   return { sent, skipped, failed };
 }
 
-/** A delivery receipt from WhatsApp (sent, delivered, read, failed). */
+/** How far a message has got. Receipts can arrive out of order; a message never goes back a step. */
+const DELIVERY_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
+
+/**
+ * A delivery receipt from WhatsApp (sent, delivered, read, failed). Meta may
+ * send them out of order (a late "sent" after "read"); an older receipt is
+ * ignored, so the log never shows a read message as only delivered.
+ */
 export async function recordDeliveryStatus(db: Db, providerMessageId: string, status: string, error?: string) {
+  const rank = DELIVERY_RANK[status] ?? 0;
+  const current = sql<number>`case ${waMessages.deliveryStatus} when 'sent' then 1 when 'delivered' then 2 when 'read' then 3 when 'failed' then 4 else 0 end`;
   await db
     .update(waMessages)
     .set({ deliveryStatus: status, ...(error ? { error } : {}) })
-    .where(eq(waMessages.providerMessageId, providerMessageId));
+    .where(and(eq(waMessages.providerMessageId, providerMessageId), or(isNull(waMessages.deliveryStatus), lt(current, rank))));
 }

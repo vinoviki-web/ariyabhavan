@@ -96,7 +96,11 @@ export class WhatsAppService {
    * consent (when, and which staff member asked), their language, and send the
    * token confirmation as an approved template.
    */
-  async welcomeWalkIn(actor: Actor, token: { id: string; number: number; partySize: number; position: number; phone: string }, language: Lang) {
+  async welcomeWalkIn(
+    actor: Actor,
+    token: { id: string; number: number; partySize: number; sharing: boolean; position: number; phone: string },
+    language: Lang,
+  ) {
     const now = new Date();
     await this.db
       .insert(customers)
@@ -109,7 +113,7 @@ export class WhatsAppService {
       kind: 'TOKEN_ISSUED',
       dedupeKey: `issued:${token.id}`,
       body: {
-        ...T.tokenIssued(language, { number: token.number, partySize: token.partySize, sharing: false, position: token.position }),
+        ...T.tokenIssued(language, { number: token.number, partySize: token.partySize, sharing: token.sharing, position: token.position }),
         template: { name: 'arya_token_registered', language, params },
       },
     });

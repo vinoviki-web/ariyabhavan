@@ -45,7 +45,7 @@ export const floorRoutes: FastifyPluginAsync = async (app) => {
     if (body.whatsappUpdates && !body.offline) {
       await app.whatsapp.welcomeWalkIn(
         actorOf(req),
-        { id: token.id, number: token.number, partySize: token.partySize, position: token.position, phone: token.phone },
+        { id: token.id, number: token.number, partySize: token.partySize, sharing: token.sharing, position: token.position, phone: token.phone },
         body.whatsappUpdates.language,
       );
     }
