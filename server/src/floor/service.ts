@@ -309,7 +309,8 @@ export class FloorService {
 
   /**
    * One group finished and left: complete only this token and free only its
-   * seats. The other group at a shared table stays seated (Q26, Q27).
+   * seats. The other group at a shared table stays seated (Q26, Q27; SRS v1.2
+   * FR-128). The audit record names exactly which seats were freed (FR-134).
    */
   completeDining(actor: Actor, tokenId: string) {
     return this.mutate(async (tx, now) => {

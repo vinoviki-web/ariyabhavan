@@ -39,7 +39,7 @@ On the host screen:
 2. Show **Suggested next** at the top: "The system suggests which table to give to whom, fairly, in order."
 3. Tap **Confirm**. The table turns **held** (orange).
 4. Tap the token → **Mark arrived** → **Seat now**. The table shows diners (blue).
-5. Tap the table → **Everyone left — mark available**. "As soon as a table is free, the next group is suggested."
+5. Tap the table → **Complete dining · token …** → **Yes, they have left**. "As soon as a table is free, the next group is suggested."
 
 ## 3. A customer books on WhatsApp (4 minutes): the highlight
 Hold your phone so the owner can see it.
@@ -59,6 +59,8 @@ appears under **Requests** on the host screen; tap **Approve**, and the phone ge
 1. Add two walk-ins of **2 people** each, both **Yes, can share**.
 2. **Suggested next** offers both groups **one 4-seater, side A and side B**. Tap **Confirm**.
 3. "Small groups who agree to share get seated sooner, and every seat gets used."
+4. Seat both groups, then tap the table → **Complete dining** for one of them. "One group leaves, and only its
+   side is freed. The other group keeps eating, and the free side is offered to the next group that agreed to share."
 
 ## 5. When things go wrong (2 minutes)
 - **Internet or screen down:** "Staff switch to the printed paper sheet (P1, P2…). When the screen works

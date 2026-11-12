@@ -231,10 +231,12 @@ export function markTableAvailable(
 }
 
 /**
- * One group has finished eating and left (Q26, Q27): halves of a shared table
- * free independently. Only this token's seats are freed; another group at the
- * same table stays seated and the table stays occupied until they finish too.
- * A group of 7+ on joined tables frees all of its tables at once.
+ * One group has finished eating and left (Q26, Q27; SRS v1.2 FR-128): halves of
+ * a shared table free independently. Only this token's seats are freed. Another
+ * group at the same table stays seated; the freed side is at once open to a
+ * waiting group that agreed to share (FR-129). The table is AVAILABLE as a whole
+ * only when both sides are empty (FR-133). A group of 7+ on joined tables frees
+ * all of its tables at once.
  */
 export function completeToken(state: FloorState, tokenId: string): Result {
   const token = state.tokens.find((t) => t.id === tokenId);

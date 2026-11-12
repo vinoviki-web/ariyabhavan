@@ -76,7 +76,7 @@ export function TablePanel({
                 const ok = await confirmAction(
                   `Token ${t.number} finished dining?`,
                   shared
-                    ? `Frees only ${label.toLowerCase()}. The other group stays seated and the table stays occupied until they finish.`
+                    ? `Frees only ${label}. It opens at once for a waiting group that agreed to share. The other group stays seated.`
                     : `Frees table ${table.number} and marks token ${t.number} completed.`,
                   'Yes, they have left',
                 );

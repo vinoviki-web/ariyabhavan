@@ -36,7 +36,7 @@
 
 **During service**
 - [ ] Every party gets a token, even if a table is free right away.
-- [ ] Mark "Everyone left — mark available" as soon as a table is empty.
+- [ ] Tap **Complete dining** for each group as soon as it leaves (at a shared table, one group at a time).
 - [ ] If the screen freezes or the internet goes down for more than 2 minutes, switch to paper. Enter
       those tokens later in **Paper tokens**.
 - [ ] Write down anything strange in the log below, with the time.

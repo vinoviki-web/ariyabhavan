@@ -36,8 +36,14 @@ When the customer comes to the entrance, tap their token and then **Mark arrived
 
 ## 3. Customers leave
 
-Tap the table, then **Everyone left — mark available**. Do this **as soon as** the table is empty, so the
-next customer is called quickly.
+Tap the table, then **Complete dining · token …** for the group that left, and confirm with **Yes, they have
+left**. Do this **as soon as** they leave, so the next customer is called quickly.
+
+- **Shared table:** each group has its own **Complete dining** button. Completing one group frees only its
+  side. The other group stays seated, and the free side shows **Open to a sharer**: the system suggests it
+  to the next waiting group that agreed to share, and you **Confirm** as usual. When both groups have left,
+  the whole table is free again.
+- **Table occupied without a token:** tap the table, then **Everyone left — mark available**.
 
 ## 4. Other things you may need
 
