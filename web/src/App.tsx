@@ -1,4 +1,3 @@
-import { AppShell, Button, Center, Group, Loader, Title } from '@mantine/core';
 import { lazy, Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type User } from './api';
@@ -7,14 +6,18 @@ import { HostScreen } from './pages/HostScreen';
 import { LoginPage } from './pages/LoginPage';
 import { SimulatorScreen } from './pages/SimulatorScreen';
 import { PaperScreen } from './pages/PaperScreen';
+import { QueueScreen } from './pages/QueueScreen';
+import { FloorScreen } from './pages/FloorScreen';
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordResetPages';
+import { AppShell, useHashPage, useWhatsAppMode } from './shell/AppShell';
+import { allowedPage } from './shell/routes';
+import { FullPageLoader } from './ui/FullPageLoader';
 
 // Admin screens (with charts) load only when an admin opens them, keeping the host screen light on tablets.
 const AdminScreen = lazy(() => import('./admin/AdminScreen').then((m) => ({ default: m.AdminScreen })));
 
 export function App() {
   const queryClient = useQueryClient();
-  const [page, setPage] = useState<'host' | 'simulator' | 'admin' | 'paper'>('host');
   const [forgot, setForgot] = useState(false);
   const [resetToken, setResetToken] = useState(() => new URLSearchParams(window.location.search).get('reset'));
   const me = useQuery({
@@ -31,22 +34,21 @@ export function App() {
 
   const setUser = (user: User | null) => queryClient.setQueryData(['me'], user);
 
-  if (me.isPending) {
-    return (
-      <Center h="100vh">
-        <Loader />
-      </Center>
-    );
-  }
+  if (me.isPending) return <FullPageLoader />;
 
   if (resetToken) {
+    const leaveReset = () => {
+      window.history.replaceState(null, '', '/');
+      setResetToken(null);
+      setUser(null);
+    };
     return (
       <ResetPasswordPage
         token={resetToken}
-        onDone={() => {
-          window.history.replaceState(null, '', '/');
-          setResetToken(null);
-          setUser(null);
+        onDone={leaveReset}
+        onForgot={() => {
+          leaveReset();
+          setForgot(true);
         }}
       />
     );
@@ -59,35 +61,32 @@ export function App() {
   if (user.mustChangePassword) {
     return <ChangePasswordPage user={user} onDone={() => setUser({ ...user, mustChangePassword: false })} />;
   }
+  return <SignedIn user={user} onSignedOut={() => setUser(null)} />;
+}
+
+function SignedIn({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
+  const queryClient = useQueryClient();
+  const page = allowedPage(useHashPage(), user.role, useWhatsAppMode());
   const signOut = async () => {
     await api.logout();
-    queryClient.clear();
-    setUser(null);
+    // Drop everything cached for this user, but keep the ['me'] entry itself:
+    // App watches it, and setting it to null is what shows the sign-in page.
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+    onSignedOut();
   };
-  if (page === 'simulator' || page === 'paper' || (page === 'admin' && user.role === 'ADMIN')) {
-    return (
-      <AppShell header={{ height: 56 }} padding="md">
-        <AppShell.Header>
-          <Group h="100%" px="md" justify="space-between">
-            <Title order={4}>{page === 'admin' ? 'Admin' : page === 'paper' ? 'Enter paper tokens' : 'WhatsApp simulator'}</Title>
-            <Button variant="default" size="sm" onClick={() => setPage('host')}>
-              ← Back to host screen
-            </Button>
-          </Group>
-        </AppShell.Header>
-        <AppShell.Main>
-          {page === 'admin' ? (
-            <Suspense fallback={<Loader />}>
-              <AdminScreen user={user} />
-            </Suspense>
-          ) : page === 'paper' ? (
-            <PaperScreen />
-          ) : (
-            <SimulatorScreen />
-          )}
-        </AppShell.Main>
-      </AppShell>
-    );
-  }
-  return <HostScreen user={user} onSignOut={signOut} onOpenSimulator={() => setPage('simulator')} onOpenAdmin={() => setPage('admin')} onOpenPaper={() => setPage('paper')} />;
+
+  return (
+    <AppShell user={user} page={page} onSignOut={signOut}>
+      {page === 'dashboard' && <HostScreen user={user} />}
+      {page === 'queue' && <QueueScreen user={user} />}
+      {page === 'floor' && <FloorScreen user={user} />}
+      {page === 'paper' && <PaperScreen />}
+      {page === 'simulator' && <SimulatorScreen />}
+      {page === 'admin' && (
+        <Suspense fallback={<FullPageLoader inline />}>
+          <AdminScreen user={user} />
+        </Suspense>
+      )}
+    </AppShell>
+  );
 }

@@ -1,0 +1,428 @@
+/* Table panel (approved "Table panel · component"). Reuses the floor-plan half and chair colours. */
+.tpn {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--ab-font);
+  font-variant-numeric: tabular-nums;
+}
+.tpn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 14px;
+}
+.tpn-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tpn-head__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tpn-head__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.tpn-head__sub {
+  font-size: 13px;
+  color: var(--ab-text-secondary);
+}
+.tpn-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tpn-badge--sage {
+  background: var(--ab-seated-bg);
+  color: var(--ab-primary);
+}
+.tpn-badge--amber {
+  background: var(--ab-assigned-bg);
+  color: var(--ab-assigned-fg);
+}
+.tpn-badge--stone {
+  background: var(--ab-stone-bg);
+  color: var(--ab-stone-fg);
+}
+.tpn-badge--plum {
+  background: var(--ab-plum-bg);
+  color: var(--ab-plum-fg);
+}
+.tpn-badge--red {
+  background: var(--ab-cancelled-bg);
+  color: var(--ab-cancelled-fg);
+}
+.tpn-badge--free {
+  background: #fff;
+  border: 1px solid var(--ab-border-strong);
+  color: var(--ab-text-nav);
+}
+
+.tpn-drawing {
+  margin: 0 18px;
+  padding: 14px 0 12px;
+  border-radius: 16px;
+  background-color: var(--ab-sage);
+  background-image: radial-gradient(#d7e0d1 1px, transparent 1.2px);
+  background-size: 14px 14px;
+  border: 1px solid var(--ab-sage-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.tpn-chairs {
+  width: 62%;
+  height: 11px;
+  display: flex;
+  justify-content: space-evenly;
+}
+.tpn-chairs .fp-chair {
+  width: 22%;
+  height: 11px;
+  border-radius: 6px 6px 3px 3px;
+}
+.tpn-chairs .tpn-chair--bottom {
+  border-radius: 3px 3px 6px 6px;
+}
+.tpn-body {
+  width: 62%;
+  height: 84px;
+  box-sizing: border-box;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: 12px;
+  background: var(--ab-border-strong);
+  box-shadow: 0 4px 10px -4px rgba(30, 35, 32, 0.3);
+}
+.tpn-half {
+  border-radius: 9px;
+  font-size: 12.5px;
+  gap: 5px;
+}
+.tpn-half .fp-half__dot {
+  width: 7px;
+  height: 7px;
+}
+
+.tpn-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px 0;
+}
+.tpn-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--ab-border);
+  box-shadow: var(--ab-shadow-card);
+}
+.tpn-group__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.tpn-group__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tpn-group__title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.tpn-group__title span {
+  font-weight: 500;
+  color: var(--ab-text-secondary);
+}
+.tpn-group__meta {
+  font-size: 12.5px;
+  color: var(--ab-text-secondary);
+}
+.tpn-mark {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 15px;
+  font-weight: 800;
+}
+.tpn-mark small {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+.tpn-mark--A {
+  background: var(--ab-primary);
+}
+.tpn-mark--B {
+  background: var(--ab-text-strong);
+}
+.tpn-mark--whole {
+  background: var(--ab-seated-bg);
+  color: var(--ab-primary);
+}
+.tpn-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1.5px dashed #9dbba5;
+}
+.tpn-open__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ab-primary);
+}
+.tpn-cta {
+  height: 44px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--ab-primary);
+  color: #fff;
+  font: 700 14px var(--ab-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.tpn-cta:hover {
+  background: var(--ab-primary-hover);
+}
+.tpn-pair {
+  display: flex;
+  gap: 8px;
+}
+.tpn-pair .tpn-cta {
+  flex: 1;
+}
+.tpn-secondary {
+  flex: 0 0 auto;
+}
+.tpn-note {
+  font-size: 12px;
+  color: var(--ab-text-secondary);
+}
+.tpn-note--wide {
+  font-size: 12.5px;
+  padding: 0 2px;
+}
+.tpn-none {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--ab-border-dashed);
+  font-size: 13.5px;
+  color: var(--ab-text-secondary);
+  text-align: center;
+}
+.tpn-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--ab-success-bg);
+  border: 1px solid var(--ab-success-border);
+}
+.tpn-suggest__label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ab-primary);
+}
+.tpn-suggest__text {
+  font-size: 14px;
+  font-weight: 600;
+}
+.tpn-suggest__actions {
+  display: flex;
+  gap: 8px;
+}
+.tpn-suggest__actions .ab-btn--primary {
+  flex: 1;
+}
+.tpn-suggest__actions .ab-btn:not(.ab-btn--primary) {
+  width: 88px;
+  border-color: var(--ab-success-border);
+}
+
+.tpn-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px 18px;
+}
+.tpn-actions:empty {
+  display: none;
+}
+.tpn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tpn-action {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--ab-border-dashed);
+  background: #fff;
+  color: var(--ab-text);
+  font: 600 13.5px var(--ab-font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.tpn-action:hover:not(:disabled) {
+  background: var(--ab-fill);
+}
+.tpn-action--strong {
+  height: 48px;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.tpn-action--primary {
+  height: 48px;
+  border: 0;
+  background: var(--ab-primary);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.tpn-action--primary:hover:not(:disabled) {
+  background: var(--ab-primary-hover);
+}
+.tpn-action--danger {
+  height: 48px;
+  border: 0;
+  background: var(--ab-danger);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.tpn-action--danger:hover:not(:disabled) {
+  background: #84261a;
+}
+.tpn-action--plum {
+  height: 48px;
+  border-color: #d3c3dd;
+  color: var(--ab-plum-fg);
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+/* Frame when shown beside the floor (Dashboard, Floor plan page). */
+.tpn-frame {
+  background: #fff;
+  border: 1px solid var(--ab-border);
+  border-radius: var(--ab-r-card);
+  overflow: hidden;
+  box-shadow: var(--ab-shadow-panel);
+}
+.tpn-frame--empty {
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* Floor plan page */
+.fl-card {
+  flex: 999 1 600px;
+  min-width: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fl-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fl-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ab-text-nav);
+}
+.fl-key__table {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 22px;
+  height: 16px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  background: var(--ab-border-strong);
+}
+.fl-key__table span {
+  flex: 1;
+  border-radius: 2px;
+}
+.fl-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--ab-border);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fl-count__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.fl-count__swatch.db-strip__seated {
+  background: #c9dac7;
+}
+.fl-count__swatch.db-strip__assigned {
+  background: var(--ab-assigned-bg);
+}

@@ -1,9 +1,11 @@
-import { Button, Group, List, Select, Stack, Text, TextInput } from '@mantine/core';
-import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { ApiError } from '../api';
+import { confirmWarnings } from '../ui/dialog';
+import { AlertIcon, CheckIcon } from '../ui/icons';
+
+export { askReason, confirmAction } from '../ui/dialog';
 
 // One staff action at a time per screen: a double tap at a busy entrance must not send it twice.
 let inFlight = false;
@@ -43,96 +45,42 @@ export function useRun() {
         return false;
       }
     }
-    if (success) notifications.show({ message: success, color: 'teal' });
+    if (success) toastDone(success);
     await queryClient.invalidateQueries({ queryKey: ['floor'] });
     return true;
   }
 }
 
+/** The short green message at the bottom of the screen after an action. */
+export function toastDone(message: ReactNode) {
+  notifications.show({
+    message,
+    icon: <CheckIcon size={18} />,
+    withCloseButton: false,
+    autoClose: 4000,
+    classNames: { root: 'ab-toast ab-toast--ok', icon: 'ab-toast__icon', description: 'ab-toast__text' },
+  });
+}
+
+/** A message that needs attention (white card with a red edge). `autoClose: false` keeps it until closed. */
+export function toastProblem(title: string, message: ReactNode, autoClose: number | false = 7000) {
+  notifications.show({
+    title,
+    message,
+    icon: <AlertIcon size={18} />,
+    autoClose,
+    withCloseButton: autoClose === false,
+    classNames: {
+      root: 'ab-toast ab-toast--bad',
+      icon: 'ab-toast__icon',
+      title: 'ab-toast__title',
+      description: 'ab-toast__text',
+      closeButton: 'ab-toast__close',
+    },
+  });
+}
+
 export function showError(err: unknown) {
-  const message =
-    err instanceof ApiError ? err.message : 'Cannot reach the server. Check the connection and try again.';
-  notifications.show({ title: 'Not done', message, color: 'red', autoClose: 7000 });
-}
-
-function confirmWarnings(warnings: string[]) {
-  return new Promise<boolean>((resolve) => {
-    modals.openConfirmModal({
-      title: 'Please check',
-      children: (
-        <List size="sm" spacing={4}>
-          {warnings.map((w) => (
-            <List.Item key={w}>{w}</List.Item>
-          ))}
-        </List>
-      ),
-      labels: { confirm: 'Do it anyway', cancel: 'Go back' },
-      confirmProps: { color: 'orange' },
-      onConfirm: () => resolve(true),
-      onCancel: () => resolve(false),
-      onClose: () => resolve(false),
-    });
-  });
-}
-
-function ReasonForm({ options, onDone }: { options: string[]; onDone: (r: string | null) => void }) {
-  const [choice, setChoice] = useState<string | null>(options[0] ?? null);
-  const [other, setOther] = useState('');
-  const reason = choice === 'Other' ? other.trim() : choice;
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (reason) onDone(reason);
-      }}
-    >
-      <Stack>
-        <Select data={[...options, 'Other']} value={choice} onChange={setChoice} allowDeselect={false} label="Reason" />
-        {choice === 'Other' && (
-          <TextInput label="Describe" value={other} onChange={(e) => setOther(e.currentTarget.value)} data-autofocus required />
-        )}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={() => onDone(null)}>
-            Back
-          </Button>
-          <Button type="submit" disabled={!reason}>
-            Continue
-          </Button>
-        </Group>
-      </Stack>
-    </form>
-  );
-}
-
-/** Asks staff for a reason (recorded in the audit log). Resolves null if they go back. */
-export function askReason(title: string, options: string[]) {
-  return new Promise<string | null>((resolve) => {
-    const id = modals.open({
-      title,
-      onClose: () => resolve(null),
-      children: (
-        <ReasonForm
-          options={options}
-          onDone={(r) => {
-            resolve(r);
-            modals.close(id);
-          }}
-        />
-      ),
-    });
-  });
-}
-
-export function confirmAction(title: string, message: string, confirm: string, color = 'blue') {
-  return new Promise<boolean>((resolve) => {
-    modals.openConfirmModal({
-      title,
-      children: <Text size="sm">{message}</Text>,
-      labels: { confirm, cancel: 'Go back' },
-      confirmProps: { color },
-      onConfirm: () => resolve(true),
-      onCancel: () => resolve(false),
-      onClose: () => resolve(false),
-    });
-  });
+  const message = err instanceof ApiError ? err.message : 'Cannot reach the server. Check the connection and try again.';
+  toastProblem('Not done', message);
 }

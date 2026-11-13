@@ -19,6 +19,7 @@
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "build": "npm run build -w web && npm run build -w server",
     "db:backup": "npm run db:backup -w server",
-    "pilot": "node scripts/pilot.mjs"
+    "pilot": "node scripts/pilot.mjs",
+    "test:web": "npm run test -w web"
   }
 }

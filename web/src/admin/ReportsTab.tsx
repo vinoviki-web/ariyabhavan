@@ -1,5 +1,5 @@
 import { AreaChart, BarChart } from '@mantine/charts';
-import { Alert, Badge, Button, Group, Paper, SegmentedControl, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Badge, Group, SimpleGrid, Stack, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, type Report, type ReportKind } from '../api';
@@ -14,32 +14,32 @@ const shift = (date: string, kind: ReportKind, dir: -1 | 1) => {
 };
 const fmt = (v: number | null | undefined, suffix = '') => (v === null || v === undefined ? '—' : `${v}${suffix}`);
 
-function Tile({ label, value, before }: { label: string; value: string; before?: string }) {
+function Tile({ label, value, before, now }: { label: string; value: string; before?: string; now?: number | null }) {
+  const prev = before !== undefined ? Number.parseFloat(before) : NaN;
+  const delta = now !== undefined && now !== null && !Number.isNaN(prev) ? Math.round((now - prev) * 10) / 10 : null;
   return (
-    <Paper withBorder p="sm">
-      <Text size="xs" c="dimmed">
-        {label}
-      </Text>
-      <Text fw={700} size="xl">
-        {value}
-      </Text>
+    <div className="rp-tile">
+      <span className="rp-tile__label">{label}</span>
+      <span className="rp-tile__value">{value}</span>
       {before !== undefined && (
-        <Text size="xs" c="dimmed">
-          before: {before}
-        </Text>
+        <span className="rp-tile__before">
+          {delta !== null && delta !== 0 ? `${delta > 0 ? '+' : ''}${delta} · ` : ''}before: {before}
+        </span>
       )}
-    </Paper>
+    </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Paper withBorder p="md">
-      <Title order={5} mb="sm">
-        {title}
-      </Title>
-      {children}
-    </Paper>
+    <section className="ad-card">
+      <div className="ad-card__head">
+        <h3 className="ad-card__title">{title}</h3>
+      </div>
+      <div className="ad-card__body" style={{ paddingTop: 0 }}>
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -51,14 +51,14 @@ function ReportView({ r }: { r: Report }) {
 
   return (
     <Stack>
-      <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="xs">
-        <Tile label="Parties served" value={fmt(r.customers.parties)} before={p ? fmt(p.parties) : undefined} />
-        <Tile label="People served" value={fmt(r.customers.people)} before={p ? fmt(p.people) : undefined} />
-        <Tile label="Average wait" value={fmt(r.waits.overall.avg, ' min')} before={p ? fmt(p.avgWait, ' min') : undefined} />
-        <Tile label="Seat use" value={fmt(r.tables.seatUsePct, '%')} before={p ? fmt(p.seatUsePct, '%') : undefined} />
-        <Tile label="Cancelled" value={fmt(r.tokens.cancelled)} before={p ? fmt(p.cancelled) : undefined} />
+      <div className="rp-tiles ab-tabular">
+        <Tile label="Parties served" value={fmt(r.customers.parties)} now={r.customers.parties} before={p ? fmt(p.parties) : undefined} />
+        <Tile label="People served" value={fmt(r.customers.people)} now={r.customers.people} before={p ? fmt(p.people) : undefined} />
+        <Tile label="Average wait" value={fmt(r.waits.overall.avg, ' min')} now={r.waits.overall.avg} before={p ? fmt(p.avgWait, ' min') : undefined} />
+        <Tile label="Seat use" value={fmt(r.tables.seatUsePct, '%')} now={r.tables.seatUsePct} before={p ? fmt(p.seatUsePct, '%') : undefined} />
+        <Tile label="Cancelled" value={fmt(r.tokens.cancelled)} now={r.tokens.cancelled} before={p ? fmt(p.cancelled) : undefined} />
         <Tile label="Longest queue" value={`${r.queue.peakLength} parties`} />
-      </SimpleGrid>
+      </div>
       {r.previous && (
         <Text size="xs" c="dimmed">
           "before" = {r.previous.start} to {r.previous.end}
@@ -67,7 +67,7 @@ function ReportView({ r }: { r: Report }) {
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Section title="Arrivals by hour">
-          <BarChart h={200} data={hourly} dataKey="hour" series={[{ name: 'Arrivals', color: 'teal.6' }]} tickLine="y" />
+          <BarChart h={200} data={hourly} dataKey="hour" series={[{ name: 'Arrivals', color: 'brand.6' }]} tickLine="y" />
           {r.busiest.hour && (
             <Text size="sm" c="dimmed" mt="xs">
               Busiest hour: {String(r.busiest.hour.hour).padStart(2, '0')}:00 ({r.busiest.hour.arrivals} arrivals)
@@ -76,14 +76,14 @@ function ReportView({ r }: { r: Report }) {
         </Section>
         {r.kind === 'DAY' ? (
           <Section title="Parties waiting through the day">
-            <AreaChart h={200} data={r.queue.timeline} dataKey="time" series={[{ name: 'waiting', label: 'Waiting', color: 'orange.6' }]} curveType="step" tickLine="y" withDots={false} />
+            <AreaChart h={200} data={r.queue.timeline} dataKey="time" series={[{ name: 'waiting', label: 'Waiting', color: '#B8751A' }]} curveType="step" tickLine="y" withDots={false} />
             <Text size="sm" c="dimmed" mt="xs">
               Longest queue: {r.queue.peakLength} parties{r.queue.peakAt ? ` at ${r.queue.peakAt}` : ''}
             </Text>
           </Section>
         ) : (
           <Section title="Parties served by day">
-            <BarChart h={200} data={r.daily.map((d) => ({ day: d.date.slice(5), Parties: d.parties }))} dataKey="day" series={[{ name: 'Parties', color: 'blue.6' }]} tickLine="y" />
+            <BarChart h={200} data={r.daily.map((d) => ({ day: d.date.slice(5), Parties: d.parties }))} dataKey="day" series={[{ name: 'Parties', color: 'brand.6' }]} tickLine="y" />
             {r.busiest.day && (
               <Text size="sm" c="dimmed" mt="xs">
                 Busiest day: {r.busiest.day.date} ({r.busiest.day.parties} parties)
@@ -95,7 +95,7 @@ function ReportView({ r }: { r: Report }) {
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Section title="Waiting time by party size">
-          <BarChart h={200} data={waits} dataKey="group" series={[{ name: 'Average wait (min)', color: 'teal.6' }, { name: 'Longest (min)', color: 'gray.5' }]} tickLine="y" withLegend />
+          <BarChart h={200} data={waits} dataKey="group" series={[{ name: 'Average wait (min)', color: 'brand.6' }, { name: 'Longest (min)', color: '#1E2320' }]} tickLine="y" withLegend />
         </Section>
         <Section title="Customers and tokens">
           <Table>
@@ -181,7 +181,7 @@ function ReportView({ r }: { r: Report }) {
   );
 }
 
-/** Day / week / month reports with PDF and Excel downloads (Q62–Q64). */
+/** Day / week / month reports with PDF and Excel downloads (Q62–Q64). Same report call and downloads as before. */
 export function ReportsTab() {
   const [kind, setKind] = useState<ReportKind>('day');
   const [date, setDate] = useState(todayIst());
@@ -191,45 +191,44 @@ export function ReportsTab() {
 
   return (
     <Stack>
-      <Group justify="space-between" align="flex-end">
-        <Group align="flex-end">
-          <SegmentedControl
-            value={kind}
-            onChange={(v) => setKind(v as ReportKind)}
-            data={[
-              { value: 'day', label: 'Day' },
-              { value: 'week', label: 'Week' },
-              { value: 'month', label: 'Month' },
-            ]}
-          />
-          <Button variant="default" onClick={() => setDate(shift(date, kind, -1))}>
+      <div className="rp-controls">
+        <div className="wi-seg rp-kinds" role="group" aria-label="Report period">
+          {(['day', 'week', 'month'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+              {k === 'day' ? 'Day' : k === 'week' ? 'Week' : 'Month'}
+            </button>
+          ))}
+        </div>
+        <div className="rp-period">
+          <button type="button" className="ab-icon-button" aria-label="Previous period" onClick={() => setDate(shift(date, kind, -1))}>
             ‹
-          </Button>
-          <TextInput type="date" value={date} onChange={(e) => e.currentTarget.value && setDate(e.currentTarget.value)} w={160} />
-          <Button variant="default" onClick={() => setDate(shift(date, kind, 1))}>
+          </button>
+          <input className="ad-input rp-date" type="date" aria-label="Date in the period" value={date} onChange={(e) => e.currentTarget.value && setDate(e.currentTarget.value)} />
+          <button type="button" className="ab-icon-button" aria-label="Next period" onClick={() => setDate(shift(date, kind, 1))}>
             ›
-          </Button>
-        </Group>
-        <Group>
-          {report.data && (
-            <Badge variant="light" color={report.data.saved ? 'teal' : 'blue'}>
-              {report.data.saved ? 'Saved — figures final' : 'Live — not final yet'}
-            </Badge>
-          )}
-          <Button component="a" href={r ? api.reportDownloadUrl(kind, r.start, 'pdf') : undefined} variant="default" disabled={!r}>
-            Download PDF
-          </Button>
-          <Button component="a" href={r ? api.reportDownloadUrl(kind, r.start, 'xlsx') : undefined} variant="default" disabled={!r}>
-            Download Excel
-          </Button>
-        </Group>
-      </Group>
+          </button>
+        </div>
+        {report.data && <span className={report.data.saved ? 'ad-chip-ok' : 'ab-pill ab-pill--warn'}>{report.data.saved ? 'Saved · figures final' : 'Live · not final yet'}</span>}
+        <span style={{ flex: 1 }} />
+        <a className={`ab-btn ad-btn${r ? '' : ' is-disabled'}`} href={r ? api.reportDownloadUrl(kind, r.start, 'pdf') : undefined} aria-disabled={!r}>
+          PDF
+        </a>
+        <a className={`ab-btn ad-btn${r ? '' : ' is-disabled'}`} href={r ? api.reportDownloadUrl(kind, r.start, 'xlsx') : undefined} aria-disabled={!r}>
+          Excel
+        </a>
+      </div>
       {r && (
-        <Text c="dimmed" size="sm">
+        <span className="ad-muted" style={{ fontSize: 13 }}>
           {period} · opening hours {r.hours.open}–{r.hours.close}
-        </Text>
+        </span>
       )}
-      {report.isError && <Alert color="red">Could not load the report.</Alert>}
+      {report.isError && (
+        <div role="alert" className="ab-banner ab-banner--error">
+          <span>
+            <b>Could not load the report.</b> Check the connection. Saved reports are kept on the server and nothing is lost.
+          </span>
+        </div>
+      )}
       {r && <ReportView r={r} />}
     </Stack>
   );
